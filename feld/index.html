@@ -12,6 +12,7 @@
  v5 2026-11-26 13:25 Anzeige "Verbunden: null" behoben: Name kommt aus der Rolle (Base/Orbit) des Geraets
  v7 2026-11-27 18:10 Sicherung der Aufnahme in IndexedDB (jede Zeile und jeder GPX-Punkt sofort, auch nach Neuladen/Absturz des Browsers wieder da; localStorage nur noch als Ersatz);
      automatisches Wiederverbinden nach Verbindungsabbruch (Aufnahme laeuft weiter), Bildschirm-Wachhalten wird nach Wechsel der App erneuert
+ v9 2026-11-29 19:55 Ladeanzeige in der Akku-Kachel (USB: "laedt"), Karte "LED-Helligkeit" (Hell, Mittel, Wenig, Aus; Befehl L0 bis L3 an die Firmware v9, wird im Geraet gespeichert), Feld 40 der Datenzeile (LED-Stufe)
  v8 2026-11-27 19:05 GPS-Filter (weniger als 5 Satelliten, Spruenge groesser als die Geschwindigkeit erlaubt, nach Aussetzern erst nach 3 stimmigen Punkten), nur gute Punkte in Karte, Spur und GPX;
      Base-Position wird bei Stillstand ueber viele Punkte gemittelt; Zeit der Messwerte aus der Geraetezeit statt aus der Ankunftszeit (bei gesperrtem Handy kamen Werte gebuendelt an,
      Zeitstempel und Geschwindigkeitsrechnung waren dann falsch); Satellitenzahl des Gegenstuecks (Feld 39 der Firmware v8) wird angezeigt; CSV: neue Spalten eigen_gps_ok, gegen_gps_ok vor referenz_C -->
@@ -24,6 +25,7 @@ h1{font-size:18px;margin:0 0 6px}small{color:var(--mu)}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 10px;margin:8px 0}.stat div{display:flex;align-items:center;gap:10px;padding:8px 0}.stat div+div{border-top:1px solid var(--line)}
 .dot{width:16px;height:16px;border-radius:50%;background:#555;flex:none}.dot.ok{background:#4ade80}.dot.bad{background:#f87171}.dot.wait{background:#f0b429}.stat b{flex:none;font-weight:600;white-space:nowrap}.stat span{color:var(--mu);text-align:right;font-size:14px;flex:1}
 .tabs{display:flex;gap:4px;margin:8px 0}.tabs button{flex:1;background:var(--card);color:var(--mu);border:0;border-radius:9px;padding:9px 0;font-size:14px}.tabs button.a{background:#1f6feb;color:#fff}
+.seg{display:flex;gap:4px;margin:8px 0}.seg button{flex:1;background:#21262d;color:var(--mu);border:0;border-radius:9px;padding:10px 0;font-size:14px}.seg button.a{background:#1f6feb;color:#fff}
 .row{display:flex;gap:8px;margin:8px 0}.t{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px;min-width:0}
 .t small{display:block;font-size:12px}.t b{font-size:20px;white-space:nowrap}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
@@ -56,7 +58,7 @@ canvas{width:100%;display:block;background:var(--bg);border-radius:8px}
  </div>
  <div class="row">
   <div class="t"><small>Taupunkt</small><b id="vD">-</b></div>
-  <div class="t"><small>Akku</small><b id="vB">-</b></div>
+  <div class="t"><small>Akku</small><b id="vB">-</b> <small id="vBs" style="display:inline;color:var(--ok)"></small></div>
   <div class="t"><small>Geschwindigkeit</small><b id="vV">-</b></div>
  </div>
  <div class="card"><table>
@@ -132,6 +134,9 @@ canvas{width:100%;display:block;background:var(--bg);border-radius:8px}
  <div style="margin-top:6px">Letzte Abweichung: <b class="ref" id="dLast">-</b> &nbsp; Mittel: <b id="dAvg">-</b></div></div>
 <div class="card"><table><tr><td>Modus</td><td id="lMode">-</td></tr></table>
  <div style="margin-top:8px"><button id="bSend" class="g" disabled>Senden: aus</button> <small>Mit Firmware v7 senden beide Geräte dauernd. Der Knopf wirkt nur bei v6 oder AUTO_SEND 0.</small></div></div>
+<div class="card"><b>LED-Helligkeit</b> <small>dieses Gerät</small>
+ <div class="seg" id="ledSeg"><button data-l="0" disabled>Hell</button><button data-l="1" disabled>Mittel</button><button data-l="2" disabled>Wenig</button><button data-l="3" disabled>Aus</button></div>
+ <small>Wird im Gerät gespeichert und gilt nach dem Neustart (Firmware v9). „Aus“ = Dunkelmodus: nur bei fast leerem Akku blinkt alle 5 s kurz eine rote LED. Der Orbit wird vor dem Start eingestellt.</small></div>
 <div class="card"><b>Fremdsignale</b> <small id="fSum">noch keine</small><table id="fTab" style="margin-top:6px"></table></div>
 </div>
 
@@ -177,7 +182,7 @@ function heightBaro(o,b){
 
 function parse(p){
   const g=i=>p[i];
-  const o={role:g(12), T:num(g(2)),H:num(g(3)),P:num(g(4)),fix:g(5)==='1',sats:+g(6),lat:num(g(7)),lon:num(g(8)),alt:num(g(9)),bat:num(g(10)),usb:g(11)==='1',kmh:num(g(21))};
+  const o={role:g(12), T:num(g(2)),H:num(g(3)),P:num(g(4)),fix:g(5)==='1',sats:+g(6),lat:num(g(7)),lon:num(g(8)),alt:num(g(9)),bat:num(g(10)),usb:g(11)==='1',kmh:num(g(21)),led:num(g(39))};
   o.Td=dew(o.T,o.H);
   const pr={role:g(18),lat:num(g(26)),lon:num(g(27)),alt:num(g(33)),T:num(g(34)),H:num(g(35)),P:num(g(36)),bat:num(g(37)),sats:num(g(38)),fix:!isNaN(num(g(26)))};
   pr.Td=dew(pr.T,pr.H);
@@ -269,6 +274,8 @@ function showLive(d){
   const o=d.own,pr=d.peer;
   $('vT').textContent=f(o.T,1,'°C'); $('vH').textContent=f(o.H,0,'%'); $('vP').textContent=f(o.P,0,'hPa');
   $('vD').textContent=f(o.Td,1,'°C'); $('vB').textContent=isNaN(o.bat)?'-':(o.bat/1000).toFixed(2).replace('.',',')+' V'; $('vV').textContent=f(o.kmh,0,'km/h');
+  $('vBs').textContent=o.usb?'⚡ lädt':'';
+  if(!isNaN(o.led)) document.querySelectorAll('#ledSeg button').forEach(b=>b.classList.toggle('a',+b.dataset.l===o.led));
   $('gState').textContent=o.fix?'Fix, '+o.sats+' Satelliten':'kein Fix ('+o.sats+' Sat.)'; $('gState').className=o.fix?'ok':'';
   $('gPos').textContent=o.fix?o.lat.toFixed(5)+' N, '+o.lon.toFixed(5)+' E':'-'; $('gAlt').textContent=f(o.alt,0,'m');
   $('role').textContent=(o.role==='B'?'Base':'Orbit')+(o.usb?', USB':'');
@@ -495,6 +502,12 @@ $('bRef').onclick=()=>{
   if(rows.length) {rows[rows.length-1]=rows[rows.length-1].replace(/,$/,','+val); idbSetLastRow(rows[rows.length-1]);}
   updDev();drawTest();$('msg').textContent='';
 };
+document.querySelectorAll('#ledSeg button').forEach(b=>b.onclick=async()=>{
+  if(!rxChar)return;
+  try{await rxChar.writeValueWithoutResponse(new TextEncoder().encode('L'+b.dataset.l+'\n'));
+    document.querySelectorAll('#ledSeg button').forEach(x=>x.classList.toggle('a',x===b))}
+  catch(e){$('msg').textContent='LED-Helligkeit nicht gesetzt: '+e.message}
+});
 $('bSend').onclick=async()=>{
   if(!rxChar)return; sendOn=!sendOn;
   try{await rxChar.writeValueWithoutResponse(new TextEncoder().encode(sendOn?'S1\n':'S0\n'))}catch(e){sendOn=!sendOn;$('msg').textContent='Senden nicht möglich: '+e.message}
@@ -521,7 +534,7 @@ async function attach(){
     let i;while((i=buf.indexOf('\n'))>=0){onLine(buf.slice(0,i));buf=buf.slice(i+1)}
   });
   await ch.startNotifications();
-  try{rxChar=await svc.getCharacteristic(RX);$('bSend').disabled=false}catch(e){rxChar=null}
+  try{rxChar=await svc.getCharacteristic(RX);$('bSend').disabled=false;document.querySelectorAll('#ledSeg button').forEach(b=>b.disabled=false)}catch(e){rxChar=null}
   sendOn=false;$('bSend').textContent='Senden: aus';
   setConn(true);
   try{wake=await navigator.wakeLock.request('screen')}catch(e){}
@@ -539,7 +552,7 @@ $('bConn').onclick=async()=>{
   try{
     dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]},{namePrefix:'BoTwins'}],optionalServices:[NUS]});
     dev.addEventListener('gattserverdisconnected',()=>{
-      sendOn=false;$('bSend').disabled=true;
+      sendOn=false;$('bSend').disabled=true;document.querySelectorAll('#ledSeg button').forEach(b=>b.disabled=true);
       if(wanted){$('msg').textContent='Bluetooth-Verbindung verloren, die Aufnahme läuft weiter. Verbinde neu …';setConn(false);reconnectLoop()}
       else{$('msg').textContent='Bluetooth getrennt';setConn(false)}
     });
