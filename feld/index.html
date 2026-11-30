@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-11-27 19:05
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-11-30 20:40
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -14,6 +14,7 @@
      automatisches Wiederverbinden nach Verbindungsabbruch (Aufnahme laeuft weiter), Bildschirm-Wachhalten wird nach Wechsel der App erneuert
  v10 2026-11-29 21:20 Seite "Chat": Kurznachrichten bis 160 Zeichen zwischen Base und Orbit (Firmware v10) mit Haekchen wie bei WhatsApp (gesendet, angekommen, gelesen, nicht zugestellt mit Knopf Erneut senden),
      Absender per Rolle und Farbe markiert (Base blau, Orbit gelb), Hinweis bei Geraete-/Rollenwechsel, Verlauf im Browser gesichert, Export als CSV; Ton, Vibration und Zaehler bei neuer Nachricht
+ v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v9 2026-11-29 19:55 Ladeanzeige in der Akku-Kachel (USB: "laedt"), Karte "LED-Helligkeit" (Hell, Mittel, Wenig, Aus; Befehl L0 bis L3 an die Firmware v9, wird im Geraet gespeichert), Feld 40 der Datenzeile (LED-Stufe)
  v8 2026-11-27 19:05 GPS-Filter (weniger als 5 Satelliten, Spruenge groesser als die Geschwindigkeit erlaubt, nach Aussetzern erst nach 3 stimmigen Punkten), nur gute Punkte in Karte, Spur und GPX;
      Base-Position wird bei Stillstand ueber viele Punkte gemittelt; Zeit der Messwerte aus der Geraetezeit statt aus der Ankunftszeit (bei gesperrtem Handy kamen Werte gebuendelt an,
@@ -613,7 +614,7 @@ function beep(){ try{ const a=new (window.AudioContext||window.webkitAudioContex
 function onMsgIn(p){      // N,id,rolle,text
   const id=+p[1], role=p[2], text=p.slice(3).join(',');
   if(!id||(role!=='B'&&role!=='O')) return;
-  const key='i:'+role+':'+id; if(msgs.some(x=>x.key===key)) return;
+  const key='i:'+role+':'+id; if(msgs.some(x=>x.key===key||x.key==='o:'+role+':'+id)) return;   // auch nicht, wenn dieses Handy sie selbst als diese Rolle gesendet hat (Nachlieferung nach Geraetewechsel)
   const m={key,dir:'i',role,id,text,t:Date.now(),st:0,read:false};
   msgs.push(m); msgPut(m);
   try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){} beep();
