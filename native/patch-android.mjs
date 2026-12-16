@@ -1,3 +1,5 @@
+// Autor: Claude im Auftrag von Erich
+// Verlauf: 0.1 2026-12-16 10:00 Rechte, Dienst-Typ, feste Signatur | 0.2 2026-12-16 22:00 dunkle Statusleiste und Navigationsleiste
 // Nach "cap add android": Rechte, Dienst-Typ und feste Signatur eintragen
 import fs from 'node:fs';
 const mp = 'android/app/src/main/AndroidManifest.xml';
@@ -27,4 +29,9 @@ android {
 }
 `;
 fs.writeFileSync(gp, g);
+// dunkles Design auch fuer Statusleiste und Navigationsleiste (SYS-05)
+const sp = 'android/app/src/main/res/values/styles.xml';
+let st = fs.readFileSync(sp, 'utf8');
+if (!st.includes('statusBarColor')) st = st.replace(/(<style name="AppTheme\.NoActionBar"[^>]*>)/, '$1\n        <item name="android:statusBarColor">#0A1019</item>\n        <item name="android:navigationBarColor">#0A1019</item>\n        <item name="android:windowBackground">#0A1019</item>');
+fs.writeFileSync(sp, st);
 console.log('Android-Projekt angepasst');

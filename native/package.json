@@ -1,6 +1,6 @@
 {
   "name": "botwins-native",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The Bo Twins - Android-App (Capacitor-Huelle um Ballon-App und Feld-App, mit Bluetooth im Hintergrund)",
   "scripts": {
@@ -12,7 +12,11 @@
     "@capacitor/cli": "^6.2.0",
     "@capacitor/core": "^6.2.0",
     "@capacitor-community/bluetooth-le": "^6.0.0",
-    "@capawesome-team/capacitor-android-foreground-service": "^6.0.0"
+    "@capawesome-team/capacitor-android-foreground-service": "^6.0.0",
+    "leaflet": "1.9.4",
+    "chart.js": "4.4.1",
+    "@fontsource/barlow": "^5.1.0",
+    "@fontsource/barlow-condensed": "^5.1.0"
   },
   "devDependencies": {
     "esbuild": "^0.24.0"

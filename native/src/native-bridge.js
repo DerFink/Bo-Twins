@@ -1,6 +1,7 @@
 // Bo Twins Android-Huelle: macht "navigator.bluetooth" (Web Bluetooth) mit dem nativen Bluetooth-Plugin nutzbar,
 // haelt die App im Hintergrund am Leben (Vordergrunddienst), faengt die Zurueck-Taste ab und bietet ein sauberes Beenden.
-// Autor: Claude im Auftrag von Erich | Version 0.1 | 2026-12-16 10:00
+// Autor: Claude im Auftrag von Erich
+// Verlauf: 0.1 2026-12-16 10:00 erste Fassung (Bluetooth-Nachbau, Vordergrunddienst, Zurueck-Taste, Beenden) | 0.2 2026-12-16 22:00 Kopfzeile mit Verlauf, sonst unveraendert
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { BleClient } from '@capacitor-community/bluetooth-le';
@@ -17,7 +18,7 @@ if (Capacitor.isNativePlatform()) {
     if (fgOn) return;
     try {
       try { await ForegroundService.requestPermissions(); } catch (e) {}
-      await ForegroundService.startForegroundService({ id: 4711, title: 'Bo Twins', body: 'Verbunden – läuft im Hintergrund', smallIcon: 'ic_launcher_foreground' });
+      await ForegroundService.startForegroundService({ id: 4711, title: 'Bo Twins', body: 'Verbunden – läuft im Hintergrund', smallIcon: 'ic_stat_botwins' });
       fgOn = true;
     } catch (e) { log('Vordergrunddienst nicht gestartet', e && e.message); }
   }

@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Autor: Claude im Auftrag von Erich | Startseite der Android-App | 0.1 2026-12-16 10:00 erste Fassung | 0.2 2026-12-16 22:00 Versionsnummer aus package.json -->
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bo Twins</title>
@@ -16,7 +17,7 @@ small{color:#7d8da1;text-align:center;display:block;margin-top:6px}
 <a href="ballon/index.html">Ballon-App</a>
 <a href="feld/index.html">Feld-App (Bluetooth, Chat, Aufnahme)</a>
 <button class="x" id="end">App beenden</button>
-<small id="ver">Android-App Version 0.1</small>
+<small id="ver">Android-App Version @VERSION@</small>
 <script src="native-bridge.js"></script>
 <script>document.getElementById('end').onclick=()=>{ if(confirm('App wirklich beenden? Bluetooth-Verbindung und Hintergrunddienst werden gestoppt. Gesicherte Aufnahmen bleiben erhalten.')) window.botwinsExit&&window.botwinsExit(); };</script>
 </body></html>

@@ -35,12 +35,16 @@ jobs:
       - name: APK bauen
         working-directory: native/android
         run: ./gradlew assembleDebug --no-daemon
-      - name: APK benennen
-        run: cp native/android/app/build/outputs/apk/debug/app-debug.apk BoTwins.apk
+      - name: APK benennen (mit Versionsnummer, dazu feste Kopie fuer den Download-Link)
+        run: |
+          V=$(node -p "require('./native/package.json').version")
+          cp native/android/app/build/outputs/apk/debug/app-debug.apk "BoTwins_v$V.apk"
+          cp native/android/app/build/outputs/apk/debug/app-debug.apk BoTwins.apk
+          echo "VER=$V" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
-        with: { name: BoTwins-APK, path: BoTwins.apk }
+        with: { name: BoTwins-APK, path: 'BoTwins_v*.apk' }
       - name: Als Download bereitstellen (Release "android-neueste")
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release view android-neueste >/dev/null 2>&1 || gh release create android-neueste --title "Bo Twins Android (neueste Version)" --notes "Wird bei jeder Änderung automatisch neu gebaut. BoTwins.apk herunterladen und installieren."
-          gh release upload android-neueste BoTwins.apk --clobber
+          gh release upload android-neueste BoTwins.apk "BoTwins_v$VER.apk" --clobber
