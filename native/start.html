@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bo Twins</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px 20px;box-sizing:border-box;background:#0a1019;color:#e8eef6;font-family:system-ui,Roboto,Arial,sans-serif}
+h1{margin:0 0 4px;font-size:26px} p{margin:0 0 10px;color:#9fb0c3}
+a,button{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;font:inherit;font-size:19px;padding:18px;border-radius:14px;border:0;background:#1f6feb;color:#fff}
+a.s,button.s{background:#18263a;color:#cfe0f5}
+button.x{background:#3a1d1d;color:#ffb4b4;font-size:16px;padding:14px}
+small{color:#7d8da1;text-align:center;display:block;margin-top:6px}
+</style></head><body>
+<h1>The Bo Twins</h1>
+<p>Base und Orbit per Bluetooth, Karte und Flug.</p>
+<a href="ballon/index.html">Ballon-App</a>
+<a href="feld/index.html">Feld-App (Bluetooth, Chat, Aufnahme)</a>
+<button class="x" id="end">App beenden</button>
+<small id="ver">Android-App Version 0.1</small>
+<script src="native-bridge.js"></script>
+<script>document.getElementById('end').onclick=()=>{ if(confirm('App wirklich beenden? Bluetooth-Verbindung und Hintergrunddienst werden gestoppt. Gesicherte Aufnahmen bleiben erhalten.')) window.botwinsExit&&window.botwinsExit(); };</script>
+</body></html>

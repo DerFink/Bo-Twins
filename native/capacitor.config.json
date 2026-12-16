@@ -1,0 +1,9 @@
+{
+  "appId": "de.botwins.app",
+  "appName": "Bo Twins",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "BluetoothLe": { "displayStrings": { "scanning": "Suche Bo Twins …", "cancel": "Abbrechen", "availableDevices": "Gefundene Geräte", "noDeviceFound": "Kein Gerät gefunden" } }
+  }
+}
