@@ -27,6 +27,11 @@ jobs:
           npx cap add android
           node patch-android.mjs
           npx cap sync android
+      - name: Symbole setzen
+        working-directory: native
+        run: |
+          pip install pillow
+          python3 make-icons.py
       - name: APK bauen
         working-directory: native/android
         run: ./gradlew assembleDebug --no-daemon
