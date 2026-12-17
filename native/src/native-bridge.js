@@ -1,7 +1,7 @@
 // Bo Twins Android-Huelle: macht "navigator.bluetooth" (Web Bluetooth) mit dem nativen Bluetooth-Plugin nutzbar,
 // haelt die App im Hintergrund am Leben (Vordergrunddienst), faengt die Zurueck-Taste ab und bietet ein sauberes Beenden.
 // Autor: Claude im Auftrag von Erich
-// Verlauf: 0.1 2026-12-16 10:00 erste Fassung (Bluetooth-Nachbau, Vordergrunddienst, Zurueck-Taste, Beenden) | 0.2 2026-12-16 22:00 Kopfzeile mit Verlauf | 0.3.1 2026-12-17 21:10 Geraetesuche nach Namen, dann nach Dienstkennung, dann ohne Filter (mit Firmware v10b fand die Suche nach Dienstkennung nichts)
+// Verlauf: 0.1 2026-12-16 10:00 erste Fassung (Bluetooth-Nachbau, Vordergrunddienst, Zurueck-Taste, Beenden) | 0.2 2026-12-16 22:00 Kopfzeile mit Verlauf | 0.3.2 2026-12-17 21:30 Bluetooth-Pruefung mit Einschalte-Dialog und Fehlermeldung | 0.3.1 2026-12-17 21:10 Geraetesuche nach Namen, dann nach Dienstkennung, dann ohne Filter (mit Firmware v10b fand die Suche nach Dienstkennung nichts)
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { BleClient } from '@capacitor-community/bluetooth-le';
@@ -68,6 +68,9 @@ if (Capacitor.isNativePlatform()) {
   const nativeBluetooth = {
     async requestDevice(opts) {
       await ensureBle();
+      // Bluetooth aus: Android-Dialog zum Einschalten, sonst klare Fehlermeldung (vorher kam gar keine)
+      try { if (!(await BleClient.isEnabled())) { try { await BleClient.requestEnable(); } catch (e) {} if (!(await BleClient.isEnabled())) throw new Error('Bluetooth ist ausgeschaltet. Bitte am Handy einschalten.'); } }
+      catch (e) { if (/ausgeschaltet/.test(String(e && e.message))) throw e; log('isEnabled', e && e.message); }
       const f = (opts && opts.filters) || [];
       const opt = [...new Set(((opts && opts.optionalServices) || []).concat(f.flatMap(x => x.services || [])).map(lc))];
       const prefix = (f.find(x => x.namePrefix) || {}).namePrefix;
