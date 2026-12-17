@@ -43,6 +43,12 @@ if (/cdnjs\.cloudflare|fonts\.googleapis|fonts\.gstatic/.test(bh)) { console.err
 fs.writeFileSync(path.join(bal, 'index.html'), bh);
 // Feld-App
 cp(path.join(root, 'feld'), path.join(www, 'feld'));
+// Feld-App: Kartenbibliothek aus der lokalen Kopie der Ballon-App (../ballon/lib) statt aus dem Netz
+{ const fp = path.join(www, 'feld', 'index.html'); let fh = fs.readFileSync(fp, 'utf8');
+  fh = fh.replace(/<link[^>]*cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet[^>]*>/, '<link rel="stylesheet" href="../ballon/lib/leaflet.css">')
+    .replace(/<script[^>]*cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet[^>]*><\/script>/, '<script src="../ballon/lib/leaflet.js"></script>');
+  if (/cdnjs\.cloudflare/.test(fh)) { console.error('FEHLER: Feld-App verweist noch ins Netz'); process.exit(1); }
+  fs.writeFileSync(fp, fh); }
 // Bruecke einbinden (nur in der nativen Kopie; die Web-Version bleibt unveraendert)
 await build({ entryPoints: ['src/native-bridge.js'], bundle: true, outfile: path.join(www, 'native-bridge.js'), format: 'iife', target: 'es2019', minify: false });
 for (const [file, rel] of [[path.join(bal, 'index.html'), '../native-bridge.js'], [path.join(www, 'feld', 'index.html'), '../native-bridge.js']]) {

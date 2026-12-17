@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-17 22:10
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-17 23:05
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -16,6 +16,8 @@
      Absender per Rolle und Farbe markiert (Base blau, Orbit gelb), Hinweis bei Geraete-/Rollenwechsel, Verlauf im Browser gesichert, Export als CSV; Ton, Vibration und Zaehler bei neuer Nachricht
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
+ v12 2026-12-17 23:05 Seite "Karte" im Vollbild (nur Karte, Symbole mit Namen, Folgen-Leiste Orbit/Beide/Base, Info-Kasten nur nach Antippen des Ballons, Funkdetails nur nach Antippen der Funkanzeige, dunkle/helle Karte);
+     neue Seite "Fahrt" (Auswertung): Route auf der Karte nach Hoehe eingefaerbt, Hoehenverlauf mit Cursor (Cursor und Karte verknuepft), Kennzahlen Dauer, Strecke, hoechster Punkt, Sinkrate am Ende
  v9 2026-11-29 19:55 Ladeanzeige in der Akku-Kachel (USB: "laedt"), Karte "LED-Helligkeit" (Hell, Mittel, Wenig, Aus; Befehl L0 bis L3 an die Firmware v9, wird im Geraet gespeichert), Feld 40 der Datenzeile (LED-Stufe)
  v8 2026-11-27 19:05 GPS-Filter (weniger als 5 Satelliten, Spruenge groesser als die Geschwindigkeit erlaubt, nach Aussetzern erst nach 3 stimmigen Punkten), nur gute Punkte in Karte, Spur und GPX;
      Base-Position wird bei Stillstand ueber viele Punkte gemittelt; Zeit der Messwerte aus der Geraetezeit statt aus der Ankunftszeit (bei gesperrtem Handy kamen Werte gebuendelt an,
@@ -54,6 +56,38 @@ canvas{width:100%;display:block;background:var(--bg);border-radius:8px}
 .mk{width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font-weight:700;font-size:13px;line-height:20px;text-align:center}
 .mk.b{background:#1f6feb}.mk.o{background:#f0b429;color:#000}
 .page{display:none}.page.a{display:block}
+
+/* ===== v12 Karte im Vollbild ===== */
+.tabs button{font-size:13px;padding:9px 0}
+body.mapmode{padding:6px;max-width:none}
+body.mapmode h1,body.mapmode .stat,body.mapmode #rowConn,body.mapmode #msg{display:none}   /* Karte steht im Vordergrund: alles andere ausgeblendet */
+body.mapmode .tabs{margin:0 0 6px}
+#mapwrap{position:relative;height:calc(100dvh - 62px);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+#mapwrap #map{position:absolute;inset:0;height:100%;border:0;border-radius:0}
+#mapwrap #radar{position:absolute;inset:0;width:100%;height:100%;border:0!important;border-radius:0}
+.leaflet-tile.tiles-dark{filter:invert(1) hue-rotate(180deg) saturate(.55) brightness(.93) contrast(.95)}   /* dunkle Karte per Farbfilter, gleiche Kacheln wie hell */
+.mcard{position:absolute;z-index:1000;background:rgba(10,16,25,.92);border:1px solid #28395a;border-radius:14px;backdrop-filter:blur(6px);color:#eef3fa}
+#mchips{position:absolute;z-index:1000;left:8px;top:8px;display:flex;gap:6px}
+.mchip{background:rgba(10,16,25,.92);border:1px solid #28395a;color:#eef3fa;border-radius:12px;padding:6px 10px;font-size:13px;display:flex;align-items:center;gap:6px}
+.mchip i{width:10px;height:10px;border-radius:50%;background:#555;display:inline-block}.mchip i.ok{background:#4ade80}.mchip i.bad{background:#f87171}.mchip i.wait{background:#f0b429}
+#mpop{left:8px;top:52px;padding:10px 14px;min-width:190px}
+#mpop .big{font-size:30px;font-weight:700;line-height:1}#mpop small{color:#9aabc4}#mpop div.l{font-size:14px;margin-top:4px}
+#lpop{left:8px;top:52px;padding:10px 14px;min-width:230px}
+#lpop .kv{display:flex;justify-content:space-between;gap:14px;font-size:14px;padding:2px 0}#lpop .kv span{color:#9aabc4}
+#lpop .bt{display:flex;gap:6px;margin-top:8px}#lpop .bt button{flex:1;padding:8px 4px;font-size:13px}
+#mfollow{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);bottom:26px;display:flex;gap:2px;background:rgba(10,16,25,.92);border:1px solid #28395a;border-radius:26px;padding:4px}
+#mfollow button{background:transparent;color:#eef3fa;border-radius:20px;padding:9px 14px;font-size:14px}#mfollow button.a{background:#26364f;font-weight:700}
+#bView{position:absolute;z-index:1000;right:8px;top:8px;background:rgba(10,16,25,.92);border:1px solid #28395a;border-radius:12px;padding:6px 10px;font-size:13px}
+#mHint{position:absolute;z-index:1000;left:8px;right:8px;bottom:80px;text-align:center;background:rgba(10,16,25,.85);border-radius:10px;padding:4px 8px;font-size:12px;color:#9aabc4}
+#mHint:empty{display:none}
+.mkw{position:relative;width:44px;height:44px}.mkw svg{position:absolute;left:6px;top:6px}
+.mkw .mkl{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font:700 12px system-ui;color:#eef3fa;text-shadow:0 0 3px #000,0 0 3px #000,0 0 5px #000}
+.mkw .mkl.up{top:-14px}.mkw .mkl.dn{top:40px}
+/* ===== v12 Auswertung ===== */
+#emap{height:300px;border-radius:12px;border:1px solid var(--line);background:#16202e}
+.band{height:8px;border-radius:4px;margin:8px 0 2px;background:linear-gradient(90deg,#4cc9ff,#5fe3a1 35%,#ffe14d 65%,#ff6e5f)}
+.bandl{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
+#cvE{touch-action:none}
 </style></head><body>
 <h1>Bo Twins</h1>
 <div class="stat">
@@ -61,9 +95,9 @@ canvas{width:100%;display:block;background:var(--bg);border-radius:8px}
  <div><i class="dot" id="dRf"></i><b>Base ↔ Orbit<br><small>Funk (LoRa)</small></b><span id="sRf">unbekannt</span></div>
  <div><i class="dot" id="dRec"></i><b>Aufnahme<br><small>im Speicher dieser Seite</small></b><span id="sRec">aus</span></div>
 </div>
-<div class="row"><button id="bConn" style="flex:1">Verbinden</button><button id="bStop" style="flex:1">Aufnahme starten</button></div>
+<div class="row" id="rowConn"><button id="bConn" style="flex:1">Verbinden</button><button id="bStop" style="flex:1">Aufnahme starten</button></div>
 <small id="msg"></small>
-<div class="tabs"><button class="a" data-p="live">Live</button><button data-p="map">Karte</button><button data-p="prof">Profil</button><button data-p="chat" id="tabChat">Chat</button><button data-p="test">Test</button></div>
+<div class="tabs"><button class="a" data-p="live">Live</button><button data-p="map">Karte</button><button data-p="prof">Profil</button><button data-p="eval">Fahrt</button><button data-p="chat" id="tabChat">Chat</button><button data-p="test">Test</button></div>
 
 <!-- ============ LIVE ============ -->
 <div class="page a" id="p-live">
@@ -100,20 +134,51 @@ canvas{width:100%;display:block;background:var(--bg);border-radius:8px}
 
 <!-- ============ KARTE ============ -->
 <div class="page" id="p-map">
- <div id="map"></div>
- <canvas id="radar" width="900" height="700" style="display:none;border:1px solid var(--line)"></canvas>
- <div class="row">
-  <div class="t"><small>Entfernung</small><b id="mDist">-</b></div>
-  <div class="t"><small>Peilung Base → Orbit</small><b id="mBrg">-</b></div>
-  <div class="t"><small>Orbit Höhe</small><b id="mAlt">-</b></div>
+ <div id="mapwrap">
+  <div id="map"></div>
+  <canvas id="radar" width="900" height="700" style="display:none"></canvas>
+  <!-- schmale Kopfzeile auf der Karte: Verbindung und Funk, Details erst nach Antippen -->
+  <div id="mchips"><button class="mchip" id="mcBt"><i id="mcDot"></i><span id="mcRole">Verbinden</span></button><button class="mchip" id="mcLora"><span id="mcRssi">-</span></button></div>
+  <button id="bView" class="g">Radar</button>
+  <!-- Funkdetails und Bedienung: nur nach Antippen der Chips -->
+  <div class="mcard" id="lpop" hidden>
+   <b>Verbindung</b>
+   <div class="kv"><span>Signalstärke</span><b id="lpRssi">-</b></div>
+   <div class="kv"><span>Signal-Rausch-Abstand</span><b id="lpSnr">-</b></div>
+   <div class="kv"><span>Pakete (gesendet / empfangen)</span><b id="lpPk">-</b></div>
+   <div class="kv"><span>Akku Orbit</span><b id="lpBat">-</b></div>
+   <div class="kv"><span>GPS Orbit / Base</span><b id="lpGps">-</b></div>
+   <div class="bt"><button id="lpConn">Verbinden</button><button id="lpRec" class="g">Aufnahme starten</button></div>
+   <div class="bt"><button id="lpTheme" class="g">Karte hell/dunkel</button></div>
+  </div>
+  <!-- Info-Kasten des Orbits: nur nach Antippen des Ballons -->
+  <div class="mcard" id="mpop" hidden>
+   <div class="big" id="ipAgl">-</div><small id="ipNN">-</small>
+   <div class="l" id="ipVar">-</div><div class="l" id="ipSpd">-</div><div class="l" id="ipBase">-</div><div class="l" id="ipDh">-</div>
+  </div>
+  <div id="mHint"></div>
+  <div id="mfollow"><button id="bOrb">Orbit</button><button id="bBoth" class="a">Beide</button><button id="bBase">Base</button></div>
+ </div>
+</div>
+
+<!-- ============ FAHRT (Auswertung) ============ -->
+<div class="page" id="p-eval">
+ <div class="card"><b>Auswertung</b> <small id="eSrc">-</small>
+  <div id="emap"></div>
+  <div class="band" id="eBand"></div><div class="bandl"><span id="eLo">0 m</span><span>Höhe über Start</span><span id="eHi">-</span></div>
  </div>
  <div class="row">
-  <div class="t"><small>Funk (RSSI)</small><b id="mRssi">-</b></div>
-  <div class="t"><small>Orbit GPS</small><b id="mOs">-</b></div>
-  <div class="t"><small>Base GPS</small><b id="mBs">-</b></div>
+  <div class="t"><small>Dauer</small><b id="eDur">-</b></div>
+  <div class="t"><small>Strecke</small><b id="eDist">-</b></div>
  </div>
- <div class="row"><button class="g" style="flex:1" id="bOrb">Orbit zentrieren</button><button class="g" style="flex:1" id="bBoth">Beide zeigen</button><button class="g" style="flex:1" id="bView">Radar</button></div>
- <small id="mHint">Kartenhintergrund © OpenStreetMap-Mitwirkende, braucht Mobilnetz. Ohne Netz zeigt „Radar“ beide Positionen nach Peilung und Entfernung (Norden oben).</small>
+ <div class="row">
+  <div class="t"><small>Höchster Punkt</small><b id="eMax">-</b></div>
+  <div class="t"><small>Sinken am Ende</small><b id="eSink">-</b></div>
+ </div>
+ <div class="card"><b>Höhe über Zeit</b> <small id="eCur">Tippen oder wischen: der Punkt erscheint auf der Karte</small>
+  <canvas id="cvE" width="900" height="460"></canvas>
+ </div>
+ <small>Die Auswertung nutzt die Aufnahme (Start/Stopp) des Orbits. Ohne Aufnahme zeigt sie die Spur seit dem Start der Seite.</small>
 </div>
 
 <!-- ============ PROFIL ============ -->
@@ -323,45 +388,91 @@ function showLive(d){
 }
 
 // ---------- Karte ----------
-let map=null, mkB=null, mkO=null, lnB=null, lnO=null, useRadar=false, fitted=false;
-function initMap(){
-  if(map||typeof L==='undefined') return;
-  map=L.map('map',{zoomControl:true}).setView([52.4735,13.4055],15);   // Tempelhofer Feld
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-  mkB=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="mk b">B</div>',iconSize:[24,24],iconAnchor:[12,12]})});
-  mkO=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="mk o">O</div>',iconSize:[24,24],iconAnchor:[12,12]})});
-  lnB=L.polyline([],{color:'#58a6ff',weight:3}).addTo(map); lnO=L.polyline([],{color:'#f0b429',weight:3}).addTo(map);
-}
-function mapOn(){ return map&&!useRadar; }
 function gpsTxt(o,isOwn){
   if(!o) return '-';
   const g=isOwn?G.own:G.peer, sat=!isNaN(o.sats)&&o.sats>0?o.sats+' Sat.':'';
-  if(isOwn) return !o.fix?'kein Fix ('+o.sats+' Sat.)':(g.ok?sat:sat+' · unsicher, Punkt verworfen');
+  if(isOwn) return !o.fix?'kein Fix':(g.ok?sat:sat+' · unsicher');
   if(isNaN(o.lat)||o.lat===0) return o.fix?'-':'kein Fix';
-  return (sat||'Fix')+(g.ok||!g.bad?'':' · zuletzt verworfen');
+  return (sat||'Fix')+(g.ok||!g.bad?'':' · verworfen');
+}
+let map=null, mkB=null, mkO=null, lnB=null, lnO=null, lnC=null, tiles=null, useRadar=false, fitted=false, follow='both', userMove=0, mkKeyB='', mkKeyO='';
+let darkMap=true; try{ darkMap=localStorage.getItem('botwins_mapdark')!=='0' }catch(e){}
+// Symbole: Ballon (Orbit, orange) und Auto (Base, blau), Name als Beschriftung
+const SVG_O='<svg width="32" height="38" viewBox="0 0 28 33"><circle cx="14" cy="12" r="10" fill="#ff9f1c" stroke="#fff" stroke-width="2"/><path d="M8 20l4 6M20 20l-4 6" stroke="#fff" stroke-width="1.5"/><rect x="10" y="26" width="8" height="5" rx="1" fill="#ff9f1c" stroke="#fff" stroke-width="1.5"/></svg>';
+const SVG_B='<svg width="32" height="26" viewBox="0 0 32 26"><rect x="3" y="6" width="26" height="12" rx="5" fill="#4cc9ff" stroke="#fff" stroke-width="2"/><rect x="9" y="1" width="14" height="8" rx="3" fill="#4cc9ff" stroke="#fff" stroke-width="1.5"/><circle cx="9" cy="20" r="4" fill="#0b1220" stroke="#fff" stroke-width="1.5"/><circle cx="23" cy="20" r="4" fill="#0b1220" stroke="#fff" stroke-width="1.5"/></svg>';
+function mkIcon(role,name){ return L.divIcon({className:'',iconSize:[44,44],iconAnchor:[22,role==='O'?30:24],html:'<div class="mkw">'+(role==='O'?SVG_O:SVG_B)+'<span class="mkl '+(role==='O'?'up':'dn')+'">'+esc(name)+'</span></div>'}); }
+function nameO(){ return (orbit&&orbit.name)||'Orbit'; }
+function nameB(){ return 'Base'+((base&&base.name)?'-'+base.name:''); }
+function setTiles(){
+  if(!map) return; if(tiles) map.removeLayer(tiles);
+  tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,className:darkMap?'tiles-dark':'',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  tiles.bringToBack();
+}
+function initMap(){
+  if(map||typeof L==='undefined') return;
+  map=L.map('map',{zoomControl:false,maxZoom:17,zoomSnap:0.25}).setView([52.4735,13.4055],15);   // Tempelhofer Feld
+  setTiles();
+  mkB=L.marker([0,0],{icon:mkIcon('B','Base'),keyboard:false});
+  mkO=L.marker([0,0],{icon:mkIcon('O','Orbit'),keyboard:false,zIndexOffset:500});
+  mkO.on('click',()=>{ $('mpop').hidden=!$('mpop').hidden; $('lpop').hidden=true; if(lastD) showMap(lastD); });   // Info-Kasten nur nach Antippen
+  lnB=L.polyline([],{color:'#4cc9ff',weight:2,opacity:.8}).addTo(map); lnO=L.polyline([],{color:'#ff9f1c',weight:4,opacity:.95}).addTo(map);
+  lnC=L.polyline([],{color:'#4cc9ff',weight:1.5,opacity:.8,dashArray:'6 7'}).addTo(map);   // Verbindung Base-Orbit
+  map.on('dragstart',()=>{ userMove=Date.now(); });   // wer die Karte selbst schiebt, wird 20 s nicht automatisch nachgefuehrt
+  map.on('click',()=>{ $('mpop').hidden=true; $('lpop').hidden=true; });
+}
+function mapOn(){ return map&&!useRadar; }
+function hdgOrbit(){   // Kurs aus den letzten Spurpunkten (mindestens 10 m Weg)
+  const n=trO.length; if(n<2) return NaN; const l=trO[n-1];
+  for(let i=n-2;i>=0&&i>=n-40;i--){ const [d,b]=distBrg(trO[i].lat,trO[i].lon,l.lat,l.lon); if(d>=10) return b; } return NaN;
+}
+function varioOrbit(){   // Steigen/Sinken in m/s aus der GPS-Hoehe der letzten ca. 8 s
+  const n=trO.length; if(n<2) return NaN; const l=trO[n-1];
+  for(let i=n-2;i>=0;i--){ const dt=(l.t-trO[i].t)/1000; if(dt>=8){ return (isNaN(l.ele)||isNaN(trO[i].ele))?NaN:(l.ele-trO[i].ele)/dt; } if(dt>60) break; } return NaN;
 }
 function showMap(d){
   const hasB=base&&!isNaN(base.lat)&&base.lat!==0, hasO=orbit&&!isNaN(orbit.lat)&&orbit.lat!==0;
   let dist=NaN,brg=NaN; if(hasB&&hasO)[dist,brg]=distBrg(base.lat,base.lon,orbit.lat,orbit.lon);
-  $('mDist').textContent=isNaN(dist)?'-':(dist>=1000?(dist/1000).toFixed(2).replace('.',',')+' km':dist.toFixed(0)+' m');
-  $('mBrg').textContent=isNaN(brg)?'-':brg.toFixed(0)+'°';
-  $('mAlt').textContent=pts.length?f(pts[pts.length-1].h,0,'m'):'-';
-  $('mRssi').textContent=f(d.rssi,0,'dBm');
-  const sOrb=orbit===own?own.sats:NaN, sBase=base===own?own.sats:NaN;
-  $('mOs').textContent=gpsTxt(orbit,orbit===own);
-  $('mBs').textContent=gpsTxt(base,base===own)+(BA.n>=10?' · Ø '+BA.n+' Pkt.':'');
-  if(map){
-    if(hasB){ mkB.setLatLng([base.lat,base.lon]); if(!map.hasLayer(mkB)) mkB.addTo(map); }
-    if(hasO){ mkO.setLatLng([orbit.lat,orbit.lon]); if(!map.hasLayer(mkO)) mkO.addTo(map); }
-    lnB.setLatLngs(trB.map(q=>[q.lat,q.lon])); lnO.setLatLngs(trO.map(q=>[q.lat,q.lon]));
-    if(!fitted&&(hasB||hasO)){ fitMap(); fitted=true; }
+  // Kopfzeile: Verbindung und Funk
+  const conn=!!(dev&&dev.gatt&&dev.gatt.connected), ok=d&&!isNaN(d.age)&&d.age<20;
+  $('mcDot').className=conn?(ok?'ok':'wait'):'bad';
+  $('mcRole').textContent=conn?((own&&own.role==='B')?'Base':'Orbit')+((own&&own.name)?' · '+own.name:''):'nicht verbunden';
+  $('mcRssi').textContent=d?(ok?f(d.rssi,0,'dBm'):'kein Funk'):'-';
+  if(!$('lpop').hidden&&d){
+    $('lpRssi').textContent=f(d.rssi,0,'dBm'); $('lpSnr').textContent=f(d.snr,1,'dB'); $('lpPk').textContent=d.tx+' / '+d.rx;
+    $('lpBat').textContent=(orbit&&!isNaN(orbit.bat))?(orbit.bat/1000).toFixed(2).replace('.',',')+' V':'-';
+    $('lpGps').textContent=gpsTxt(orbit,orbit===own)+' / '+gpsTxt(base,base===own)+(BA.n>=10?' (Ø '+BA.n+' Pkt.)':'');
+    $('lpConn').textContent=conn?'Trennen':'Verbinden'; $('lpRec').textContent=rec?'Aufnahme stoppen':'Aufnahme starten';
   }
-  if(useRadar||!map) drawRadar(hasB,hasO);
+  // Info-Kasten des Orbits
+  if(!$('mpop').hidden&&hasO){
+    const rel=(!isNaN(orbit.alt)&&start.gps0!==null)?orbit.alt-start.gps0:(pts.length?pts[pts.length-1].h:NaN), v=varioOrbit(), h=hdgOrbit(), dh=(hasB&&!isNaN(orbit.alt)&&!isNaN(base.alt))?orbit.alt-base.alt:NaN;
+    $('ipAgl').textContent=f(rel,0,'m'); $('ipNN').textContent='über Start · '+f(orbit.alt,0,'m')+' NN';
+    $('ipVar').textContent=(isNaN(v)?'-':(v>=0?'▲ +':'▼ ')+v.toFixed(1).replace('.',',')+' m/s');
+    $('ipSpd').textContent=f(orbit.kmh,0,'km/h')+(isNaN(h)?'':' · Kurs '+Math.round(h)+'°');
+    $('ipBase').textContent=isNaN(dist)?'-':(dist>=1000?(dist/1000).toFixed(2).replace('.',',')+' km':dist.toFixed(0)+' m')+' von Base · '+Math.round(brg)+'°';
+    $('ipDh').textContent=isNaN(dh)?'-':(dh>=0?'+':'')+dh.toFixed(0)+' m über Base';
+  }
+  if(map){
+    if(hasB){ mkB.setLatLng([base.lat,base.lon]); if(!map.hasLayer(mkB)) mkB.addTo(map); const k=nameB(); if(k!==mkKeyB){ mkKeyB=k; mkB.setIcon(mkIcon('B',k)); } }
+    if(hasO){ mkO.setLatLng([orbit.lat,orbit.lon]); if(!map.hasLayer(mkO)) mkO.addTo(map); const k=nameO(); if(k!==mkKeyO){ mkKeyO=k; mkO.setIcon(mkIcon('O',k)); } }
+    lnB.setLatLngs(trB.map(q=>[q.lat,q.lon])); lnO.setLatLngs(trO.map(q=>[q.lat,q.lon]));
+    lnC.setLatLngs(hasB&&hasO?[[base.lat,base.lon],[orbit.lat,orbit.lon]]:[]);
+    if(!fitted&&(hasB||hasO)){ fitMap(true); fitted=true; }
+    else if(Date.now()-userMove>20000) followStep(hasB,hasO);
+  }
+  if(useRadar||!map){ const w=$('mapwrap'); const c=$('radar'); if(w.clientWidth&&(c.width!==w.clientWidth*2)){ c.width=w.clientWidth*2; c.height=w.clientHeight*2; } drawRadar(hasB,hasO); }
+}
+// Folgen: Ausschnitt wird nur angepasst, wenn ein Symbol sonst aus dem Bild liefe (spart Kacheln)
+function followStep(hasB,hasO){
+  const inner=map.getBounds().pad(-0.15), pO=hasO?[orbit.lat,orbit.lon]:null, pB=hasB?[base.lat,base.lon]:null;
+  if(follow==='orbit'){ if(pO&&!inner.contains(pO)) map.panTo(pO,{animate:true}); }
+  else if(follow==='base'){ if(pB&&!inner.contains(pB)) map.panTo(pB,{animate:true}); }
+  else { const miss=(pO&&!inner.contains(pO))||(pB&&!inner.contains(pB)); if(miss) fitMap(true); }
 }
 function fitMap(both){
   if(!map) return;
   const a=[]; if(base&&!isNaN(base.lat)&&base.lat!==0)a.push([base.lat,base.lon]); if(orbit&&!isNaN(orbit.lat)&&orbit.lat!==0)a.push([orbit.lat,orbit.lon]);
-  if(a.length===1) map.setView(a[0],17); else if(a.length>1) map.fitBounds(a,{padding:[40,40],maxZoom:18});
+  if(a.length===1) map.setView(a[0],17); else if(a.length>1) map.fitBounds(a,{padding:[70,70],maxZoom:17,animate:true});
 }
 function drawRadar(hasB,hasO){
   const c=$('radar'),x=c.getContext('2d'),W=c.width,H=c.height;
@@ -384,13 +495,91 @@ function drawRadar(hasB,hasO){
   const mk=(p,col,t,fg)=>{const m=mxy(p.lat,p.lon,ref.lat,ref.lon);x.fillStyle=col;x.beginPath();x.arc(X(m),Y(m),20,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=3;x.stroke();x.fillStyle=fg;x.font='bold 24px system-ui';x.textAlign='center';x.fillText(t,X(m),Y(m)+8);x.textAlign='start'};
   if(hasB) mk(base,'#1f6feb','B','#fff'); if(hasO) mk(orbit,'#f0b429','O','#000');
 }
-$('bOrb').onclick=()=>{ if(map&&orbit&&!isNaN(orbit.lat)) map.setView([orbit.lat,orbit.lon],17) };
-$('bBoth').onclick=()=>fitMap(true);
+function setFollow(m){ follow=m; userMove=0; ['bOrb','bBoth','bBase'].forEach(id=>$(id).classList.toggle('a',id==={orbit:'bOrb',both:'bBoth',base:'bBase'}[m]));
+  if(!map) return; if(m==='both') fitMap(true); else { const o=m==='orbit'?orbit:base; if(o&&!isNaN(o.lat)&&o.lat!==0) map.setView([o.lat,o.lon],Math.max(map.getZoom(),16)); } }
+$('bOrb').onclick=()=>setFollow('orbit');
+$('bBoth').onclick=()=>setFollow('both');
+$('bBase').onclick=()=>setFollow('base');
+// Radar: Rueckfall ohne Netz (Peilung und Entfernung, Norden oben)
 $('bView').onclick=()=>{
   useRadar=!useRadar; $('bView').textContent=useRadar?'Karte':'Radar';
   $('map').style.display=useRadar?'none':'block'; $('radar').style.display=useRadar?'block':'none';
   if(!useRadar&&map) setTimeout(()=>map.invalidateSize(),50); else if(lastD) showMap(lastD);
 };
+// Chips: Verbindung und Funk tippen oeffnet die Details; dort auch Verbinden und Aufnahme
+$('mcLora').onclick=()=>{ $('lpop').hidden=!$('lpop').hidden; $('mpop').hidden=true; if(lastD) showMap(lastD); };
+$('mcBt').onclick=()=>{ $('lpop').hidden=!$('lpop').hidden; $('mpop').hidden=true; if(lastD) showMap(lastD); else { $('lpConn').textContent=(dev&&dev.gatt&&dev.gatt.connected)?'Trennen':'Verbinden'; $('lpRec').textContent=rec?'Aufnahme stoppen':'Aufnahme starten'; } };
+$('lpConn').onclick=()=>{ $('bConn').click(); setTimeout(()=>{ $('lpConn').textContent=(dev&&dev.gatt&&dev.gatt.connected)?'Trennen':'Verbinden'; },800); };
+$('lpRec').onclick=()=>{ $('bStop').click(); setTimeout(()=>{ $('lpRec').textContent=rec?'Aufnahme stoppen':'Aufnahme starten'; },300); };
+$('lpTheme').onclick=()=>{ darkMap=!darkMap; try{localStorage.setItem('botwins_mapdark',darkMap?'1':'0')}catch(e){} setTiles(); setEvalTiles(); };
+
+// ---------- Fahrt (Auswertung): Route nach Hoehe eingefaerbt ----------
+const BAND=[[0,[76,201,255]],[.35,[95,227,161]],[.65,[255,225,77]],[1,[255,110,95]]];   // tief blau ... gruen ... gelb ... rot
+function hCol(u){ u=Math.max(0,Math.min(1,u)); for(let i=0;i<BAND.length-1;i++){ const [a,ca]=BAND[i],[b,cb]=BAND[i+1]; if(u<=b){ const k=(u-a)/(b-a); return 'rgb('+ca.map((c,j)=>Math.round(c+(cb[j]-c)*k)).join(',')+')'; } } return 'rgb(255,110,95)'; }
+let emap=null, eTiles=null, eLayer=null, eCurMk=null, eP=[], eIdx=-1, eMin=0, eMax=1, eRend=null;
+function setEvalTiles(){ if(!emap) return; if(eTiles) emap.removeLayer(eTiles); eTiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,className:darkMap?'tiles-dark':'',attribution:'© OpenStreetMap'}).addTo(emap); eTiles.bringToBack(); }
+function initEval(){
+  if(emap||typeof L==='undefined') return;
+  eRend=L.canvas({padding:0.3});
+  emap=L.map('emap',{zoomControl:true,maxZoom:17,renderer:eRend}).setView([52.4735,13.4055],14);
+  setEvalTiles(); eLayer=L.layerGroup().addTo(emap);
+  emap.on('click',e=>{ if(!eP.length) return; let bi=0,bd=1e18; eP.forEach((q,i)=>{ const dx=q.lat-e.latlng.lat,dy=(q.lon-e.latlng.lng)*0.62; const dd=dx*dx+dy*dy; if(dd<bd){bd=dd;bi=i} }); setCursor(bi); });   // Antippen der Karte setzt den Cursor
+}
+function fmtDur(ms){ const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60); return h?h+':'+String(m).padStart(2,'0')+' h':m+' min '+String(s%60).padStart(2,'0')+' s'; }
+function drawEval(){
+  initEval();
+  const src=recTrO.length>1?recTrO:trO; eP=src.filter(q=>!isNaN(q.lat)&&!isNaN(q.lon));
+  $('eSrc').textContent=recTrO.length>1?'· Aufnahme':'· Spur seit Seitenstart';
+  const ok=eP.length>1, withEle=eP.filter(q=>!isNaN(q.ele)); 
+  if(!ok){ ['eDur','eDist','eMax','eSink'].forEach(i=>$(i).textContent='-'); $('eHi').textContent='-'; if(emap&&eLayer) eLayer.clearLayers(); drawEvalChart(); return; }
+  const e0=withEle.length?withEle[0].ele:0; eMin=withEle.length?Math.min(...withEle.map(q=>q.ele))-e0:0; eMax=withEle.length?Math.max(...withEle.map(q=>q.ele))-e0:1; if(eMax-eMin<5) eMax=eMin+5;
+  eP.forEach(q=>{ q.h=isNaN(q.ele)?NaN:q.ele-e0; });
+  let km=0; for(let i=1;i<eP.length;i++) km+=distBrg(eP[i-1].lat,eP[i-1].lon,eP[i].lat,eP[i].lon)[0];
+  $('eDur').textContent=fmtDur(eP[eP.length-1].t-eP[0].t); $('eDist').textContent=km>=1000?(km/1000).toFixed(1).replace('.',',')+' km':Math.round(km)+' m';
+  $('eMax').textContent=withEle.length?'+'+Math.round(eMax)+' m':'-'; $('eLo').textContent=Math.round(eMin)+' m'; $('eHi').textContent=Math.round(eMax)+' m';
+  const tail=eP.filter(q=>!isNaN(q.h)); let sk=NaN; if(tail.length>1){ const l=tail[tail.length-1]; for(let i=tail.length-2;i>=0;i--){ const dt=(l.t-tail[i].t)/1000; if(dt>=20){ sk=(l.h-tail[i].h)/dt; break; } } }
+  $('eSink').textContent=isNaN(sk)?'-':(sk>=0?'+':'−')+Math.abs(sk).toFixed(1).replace('.',',')+' m/s';
+  if(emap){
+    eLayer.clearLayers(); eCurMk=null;
+    // gleichfarbige Abschnitte zu einer Linie zusammenfassen (schnell auch bei langen Fahrten)
+    let run=[[eP[0].lat,eP[0].lon]], rq=null;
+    const qOf=q=>isNaN(q.h)?-1:Math.round((q.h-eMin)/(eMax-eMin)*24);
+    for(let i=1;i<eP.length;i++){
+      const q=qOf(eP[i]); run.push([eP[i].lat,eP[i].lon]);
+      if(rq===null) rq=q;
+      if(q!==rq||i===eP.length-1){ L.polyline(run,{renderer:eRend,color:rq<0?'#ff9f1c':hCol(rq/24),weight:5,opacity:.95,lineCap:'round',interactive:false}).addTo(eLayer); run=[[eP[i].lat,eP[i].lon]]; rq=q; }
+    }
+    const dotI=c=>L.divIcon({className:'',iconSize:[16,16],iconAnchor:[8,8],html:'<div style="width:14px;height:14px;border-radius:50%;background:'+c+';border:2px solid #fff"></div>'});
+    L.marker([eP[0].lat,eP[0].lon],{icon:dotI('#fff'),interactive:false}).bindTooltip('Start',{permanent:true,direction:'bottom'}).addTo(eLayer);
+    const le=eP[eP.length-1]; L.marker([le.lat,le.lon],{icon:dotI('#444'),interactive:false}).bindTooltip('Landung',{permanent:true,direction:'top'}).addTo(eLayer);
+    emap.invalidateSize(); emap.fitBounds(eP.map(q=>[q.lat,q.lon]),{padding:[30,30],maxZoom:16});
+  }
+  drawEvalChart();
+}
+function chartGeom(){ const c=$('cvE'); return {c,W:c.width,H:c.height,L0:90,B:40,T:20,R:20}; }
+function drawEvalChart(){
+  const {c,W,H,L0,B,T,R}=chartGeom(), x=c.getContext('2d'); x.clearRect(0,0,W,H);
+  const v=eP.filter(q=>!isNaN(q.h)); if(v.length<2){ x.fillStyle='#8b949e'; x.font='30px system-ui'; x.fillText('Noch keine Höhendaten',L0,H/2); return; }
+  const t0=v[0].t, t1=v[v.length-1].t, X=t=>L0+(t-t0)/Math.max(1,t1-t0)*(W-L0-R), Y=h=>T+(eMax-h)/(eMax-eMin)*(H-T-B);
+  x.strokeStyle='#2d3440'; x.fillStyle='#8b949e'; x.font='24px system-ui'; x.lineWidth=1;
+  for(let k=0;k<=3;k++){ const h=eMin+(eMax-eMin)*k/3, y=Y(h); x.beginPath(); x.moveTo(L0,y); x.lineTo(W-R,y); x.stroke(); x.fillText(Math.round(h)+' m',4,y+8); }
+  x.fillText(fmtDur(0),L0,H-8); const te=fmtDur(t1-t0); x.fillText(te,W-R-x.measureText(te).width,H-8);
+  x.lineWidth=5; x.lineCap='round';
+  for(let i=1;i<v.length;i++){ x.strokeStyle=hCol(((v[i].h+v[i-1].h)/2-eMin)/(eMax-eMin)); x.beginPath(); x.moveTo(X(v[i-1].t),Y(v[i-1].h)); x.lineTo(X(v[i].t),Y(v[i].h)); x.stroke(); }
+  if(eIdx>=0&&eP[eIdx]&&!isNaN(eP[eIdx].h)){ const q=eP[eIdx],cx=X(q.t); x.strokeStyle='#fff'; x.lineWidth=2; x.beginPath(); x.moveTo(cx,T); x.lineTo(cx,H-B); x.stroke(); x.fillStyle='#fff'; x.beginPath(); x.arc(cx,Y(q.h),9,0,7); x.fill(); }
+}
+function setCursor(i){
+  eIdx=i; const q=eP[i]; if(!q) return;
+  $('eCur').textContent=(isNaN(q.h)?'':'+'+Math.round(q.h)+' m · ')+fmtDur(q.t-eP[0].t);
+  if(emap){ if(!eCurMk) eCurMk=L.circleMarker([q.lat,q.lon],{radius:9,color:'#fff',weight:3,fillColor:'#000',fillOpacity:.4,interactive:false}).addTo(emap); else eCurMk.setLatLng([q.lat,q.lon]); }
+  drawEvalChart();
+}
+function chartPick(ev){   // Tippen/Wischen im Diagramm waehlt den naechsten Punkt nach Zeit
+  const {c,W,L0,R}=chartGeom(), r=c.getBoundingClientRect(), px=(ev.clientX-r.left)/r.width*W;
+  const v=eP.map((q,i)=>[q,i]).filter(a=>!isNaN(a[0].h)); if(v.length<2) return;
+  const t0=v[0][0].t,t1=v[v.length-1][0].t, t=t0+(px-L0)/(W-L0-R)*(t1-t0); let bi=v[0][1],bd=1e18; v.forEach(a=>{ const d=Math.abs(a[0].t-t); if(d<bd){bd=d;bi=a[1]} }); setCursor(bi);
+}
+{ const c=$('cvE'); c.addEventListener('pointerdown',e=>{ c.setPointerCapture(e.pointerId); chartPick(e); }); c.addEventListener('pointermove',e=>{ if(e.buttons) chartPick(e); }); }
 
 // ---------- Profil ----------
 function regress(a){ // Steigung T über Höhe, K pro 100 m
@@ -655,7 +844,9 @@ setInterval(chatHeader,1000);
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('a',x===b));
   document.querySelectorAll('.page').forEach(x=>x.classList.toggle('a',x.id==='p-'+b.dataset.p));
-  if(b.dataset.p==='map'){ initMap(); if(map) setTimeout(()=>{map.invalidateSize(); if(lastD) showMap(lastD)},50); else if(!useRadar){ $('bView').click(); $('mHint').textContent='Kartenbibliothek nicht geladen (kein Netz?). Radarbild aktiv.' } }
+  document.body.classList.toggle('mapmode',b.dataset.p==='map');   // Karte: alles andere ausblenden
+  if(b.dataset.p==='map'){ initMap(); if(map) setTimeout(()=>{map.invalidateSize(); if(lastD) showMap(lastD); else showMap(lastD||{age:NaN,rssi:NaN,snr:NaN,tx:0,rx:0})},50); else if(!useRadar){ $('bView').click(); $('mHint').textContent='Kartenbibliothek nicht geladen (kein Netz?). Radarbild aktiv.' } }
+  if(b.dataset.p==='eval') drawEval();
   if(b.dataset.p==='prof') drawProfile();
   if(b.dataset.p==='chat'){ chatHeader(); markRead(); const el=$('chList'); el.scrollTop=el.scrollHeight }
 });
