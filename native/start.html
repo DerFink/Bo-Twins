@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Autor: Claude im Auftrag von Erich | Startseite der Android-App | 0.1 2026-12-16 10:00 erste Fassung | 0.2 2026-12-16 22:00 Versionsnummer aus package.json -->
+<!-- Autor: Claude im Auftrag von Erich | Startseite der Android-App | 0.1 2026-12-16 10:00 erste Fassung | 0.2 2026-12-16 22:00 Versionsnummer aus package.json | 0.3 2026-12-17 07:00 Schaltflaechen Tracker starten, Demo starten, Update (spaeter) -->
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bo Twins</title>
@@ -13,9 +13,10 @@ button.x{background:#3a1d1d;color:#ffb4b4;font-size:16px;padding:14px}
 small{color:#7d8da1;text-align:center;display:block;margin-top:6px}
 </style></head><body>
 <h1>The Bo Twins</h1>
-<p>Base und Orbit per Bluetooth, Karte und Flug.</p>
-<a href="ballon/index.html">Ballon-App</a>
-<a href="feld/index.html">Feld-App (Bluetooth, Chat, Aufnahme)</a>
+<p>Base und Orbit per Bluetooth. Die Demo läuft nur mit simulierten Daten.</p>
+<a href="feld/index.html">Bo Twins Tracker starten</a>
+<a class="s" href="ballon/index.html">Demo starten</a>
+<button class="s" id="upd" disabled style="opacity:.45">Update (folgt später)</button>
 <button class="x" id="end">App beenden</button>
 <small id="ver">Android-App Version @VERSION@</small>
 <script src="native-bridge.js"></script>
