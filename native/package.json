@@ -1,6 +1,6 @@
 {
   "name": "botwins-native",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "The Bo Twins - Android-App (Capacitor-Huelle um Ballon-App und Feld-App, mit Bluetooth im Hintergrund)",
   "scripts": {

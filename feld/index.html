@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-11-30 20:40
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-17 22:10
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -15,6 +15,7 @@
  v10 2026-11-29 21:20 Seite "Chat": Kurznachrichten bis 160 Zeichen zwischen Base und Orbit (Firmware v10) mit Haekchen wie bei WhatsApp (gesendet, angekommen, gelesen, nicht zugestellt mit Knopf Erneut senden),
      Absender per Rolle und Farbe markiert (Base blau, Orbit gelb), Hinweis bei Geraete-/Rollenwechsel, Verlauf im Browser gesichert, Export als CSV; Ton, Vibration und Zaehler bei neuer Nachricht
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
+ v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v9 2026-11-29 19:55 Ladeanzeige in der Akku-Kachel (USB: "laedt"), Karte "LED-Helligkeit" (Hell, Mittel, Wenig, Aus; Befehl L0 bis L3 an die Firmware v9, wird im Geraet gespeichert), Feld 40 der Datenzeile (LED-Stufe)
  v8 2026-11-27 19:05 GPS-Filter (weniger als 5 Satelliten, Spruenge groesser als die Geschwindigkeit erlaubt, nach Aussetzern erst nach 3 stimmigen Punkten), nur gute Punkte in Karte, Spur und GPX;
      Base-Position wird bei Stillstand ueber viele Punkte gemittelt; Zeit der Messwerte aus der Geraetezeit statt aus der Ankunftszeit (bei gesperrtem Handy kamen Werte gebuendelt an,
@@ -161,6 +162,9 @@ canvas{width:100%;display:block;background:var(--bg);border-radius:8px}
 <div class="card"><b>LED-Helligkeit</b> <small>dieses Gerät</small>
  <div class="seg" id="ledSeg"><button data-l="0" disabled>Hell</button><button data-l="1" disabled>Mittel</button><button data-l="2" disabled>Wenig</button><button data-l="3" disabled>Aus</button></div>
  <small>Wird im Gerät gespeichert und gilt nach dem Neustart (Firmware v9). „Aus“ = Dunkelmodus: nur bei fast leerem Akku blinkt alle 5 s kurz eine rote LED. Der Orbit wird vor dem Start eingestellt.</small></div>
+<div class="card"><b>Gerätename</b> <small>dieses Gerät, bis 12 Zeichen</small>
+ <div style="margin-top:6px"><input id="devNm" maxlength="12" placeholder="z. B. Erich oder Korb 1" style="width:60%"> <button id="bNm" disabled>Speichern</button></div>
+ <small>Der Name steht in der Geräteauswahl (BoTwins-Orbit Korb 1), im Chat und beim Gegenstück. Er wird im Gerät gespeichert (Firmware v11). Umlaute werden zu ae, oe, ue; Sonderzeichen entfallen. Leer lassen und speichern löscht den Namen.</small></div>
 <div class="card"><b>Fremdsignale</b> <small id="fSum">noch keine</small><table id="fTab" style="margin-top:6px"></table></div>
 </div>
 
@@ -204,12 +208,13 @@ function heightBaro(o,b){
   return 29.271*(Tm+273.15)*Math.log(pRef/o.P);
 }
 
+function nm(x){ return (x&&x!=='-')?x:''; }
 function parse(p){
   const g=i=>p[i];
-  const o={role:g(12), T:num(g(2)),H:num(g(3)),P:num(g(4)),fix:g(5)==='1',sats:+g(6),lat:num(g(7)),lon:num(g(8)),alt:num(g(9)),bat:num(g(10)),usb:g(11)==='1',kmh:num(g(21)),led:num(g(39))};
+  const o={role:g(12), T:num(g(2)),H:num(g(3)),P:num(g(4)),fix:g(5)==='1',sats:+g(6),lat:num(g(7)),lon:num(g(8)),alt:num(g(9)),bat:num(g(10)),usb:g(11)==='1',kmh:num(g(21)),led:num(g(39)),name:nm(g(40))};
   o.Td=dew(o.T,o.H);
   const pr={role:g(18),lat:num(g(26)),lon:num(g(27)),alt:num(g(33)),T:num(g(34)),H:num(g(35)),P:num(g(36)),bat:num(g(37)),sats:num(g(38)),fix:!isNaN(num(g(26)))};
-  pr.Td=dew(pr.T,pr.H);
+  pr.name=nm(g(41)); pr.Td=dew(pr.T,pr.H);
   const age=num(g(17));
   const ok=!isNaN(age)&&age<60;
   if(!ok){ pr.lat=pr.lon=pr.alt=pr.T=pr.H=pr.P=pr.bat=pr.Td=pr.sats=NaN; pr.fix=false; }
@@ -304,13 +309,14 @@ function showLive(d){
   if(!isNaN(o.led)) document.querySelectorAll('#ledSeg button').forEach(b=>b.classList.toggle('a',+b.dataset.l===o.led));
   $('gState').textContent=o.fix?'Fix, '+o.sats+' Satelliten':'kein Fix ('+o.sats+' Sat.)'; $('gState').className=o.fix?'ok':'';
   $('gPos').textContent=o.fix?o.lat.toFixed(5)+' N, '+o.lon.toFixed(5)+' E':'-'; $('gAlt').textContent=f(o.alt,0,'m');
-  $('role').textContent=(o.role==='B'?'Base':'Orbit')+(o.usb?', USB':'');
+  $('role').textContent=(o.role==='B'?'Base':'Orbit')+(o.name?' „'+o.name+'“':'')+(o.usb?', USB':'');
+  if(document.activeElement!==$('devNm')&&$('devNm').dataset.set!==o.name){ $('devNm').value=o.name; $('devNm').dataset.set=o.name; }
   $('lCnt').textContent=d.tx+' / '+d.rx; $('lRssi').textContent=f(d.rssi,0,'dBm'); $('lSnr').textContent=f(d.snr,1,'dB');
   $('lAge').textContent=isNaN(d.age)?'noch keins':'vor '+d.age+' s';
   const ok=!isNaN(d.age)&&d.age<20;
   $('lState').textContent=ok?'Empfang ok':(d.rx>0?'Funkstille':'noch nichts empfangen'); $('lState').className=ok?'ok':'';
   $('lMode').textContent=(MODE[d.mode]||'?')+', Profil: '+(PROF[d.prof]||'?');
-  $('peerRole').textContent=pr.role==='B'?'(Base)':'(Orbit)';
+  $('peerRole').textContent='('+(pr.role==='B'?'Base':'Orbit')+(pr.name?' „'+pr.name+'“':'')+')';
   $('pTH').textContent=f(pr.T,1,'°C')+' / '+f(pr.H,0,'%'); $('pD').textContent=f(pr.Td,1,'°C'); $('pP').textContent=f(pr.P,1,'hPa');
   $('pB').textContent=isNaN(pr.bat)?'-':(pr.bat/1000).toFixed(2).replace('.',',')+' V';
   $('bSend').textContent='Senden: '+(sendOn?'an':'aus');
@@ -528,6 +534,13 @@ $('bRef').onclick=()=>{
   if(rows.length) {rows[rows.length-1]=rows[rows.length-1].replace(/,$/,','+val); idbSetLastRow(rows[rows.length-1]);}
   updDev();drawTest();$('msg').textContent='';
 };
+function nameClean(t){ t=String(t).replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/ß/g,'ss'); return t.replace(/[^A-Za-z0-9 ._-]/g,'').trim().slice(0,12); }
+$('bNm').onclick=async()=>{
+  if(!rxChar) return;
+  const n=nameClean($('devNm').value); $('devNm').value=n;
+  try{ const b=new TextEncoder().encode('NM'+n+'\n'); await rxChar.writeValueWithoutResponse(b); $('msg').textContent=n?'Name „'+n+'“ gesendet. In der Geräteauswahl erscheint er nach dem Trennen.':'Name gelöscht'; }
+  catch(e){ $('msg').textContent='Name nicht gesetzt: '+e.message; }
+};
 document.querySelectorAll('#ledSeg button').forEach(b=>b.onclick=async()=>{
   if(!rxChar)return;
   try{await rxChar.writeValueWithoutResponse(new TextEncoder().encode('L'+b.dataset.l+'\n'));
@@ -566,7 +579,7 @@ function chatRender(){
   else el.innerHTML=msgs.map(m=>{
     const tm=new Date(m.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
     if(m.dir==='s') return '<div class="sw">'+tm+' · '+esc(m.text)+'</div>';
-    return '<div class="m '+m.dir+' '+m.role+'"><span class="tag">'+rname(m.role)+'</span>'+esc(m.text)+'<span class="meta">'+tm+(m.dir==='o'?' '+tickHtml(m):'')+'</span></div>';
+    return '<div class="m '+m.dir+' '+m.role+'"><span class="tag">'+rname(m.role)+(m.nm?' · '+esc(m.nm):'')+'</span>'+esc(m.text)+'<span class="meta">'+tm+(m.dir==='o'?' '+tickHtml(m):'')+'</span></div>';
   }).join('');
   if(atEnd) el.scrollTop=el.scrollHeight;
   el.querySelectorAll('.rt').forEach(b=>b.onclick=()=>chatResend(b.dataset.k));
@@ -576,8 +589,9 @@ function chatHeader(){
   const r=lastD&&lastD.own?lastD.own.role:null, conn=!!(dev&&dev.gatt&&dev.gatt.connected);
   const w=$('chWho'); w.className='who'+(conn&&r?' '+r:'');
   $('chMk').textContent=conn&&r?r:'?';
-  $('chRole').textContent=conn&&r?'Du schreibst als '+rname(r):'Nicht verbunden';
-  $('chDev').textContent=conn&&r?'Gerät: BoTwins-'+(r==='B'?'Base':'Orbit')+' · die Nachricht geht an '+rname(r==='B'?'O':'B'):'Verbinde dich mit einem Gerät, um zu schreiben.';
+  const on=lastD&&lastD.own?lastD.own.name:'', pn=lastD&&lastD.peer?lastD.peer.name:'';
+  $('chRole').textContent=conn&&r?'Du schreibst als '+rname(r)+(on?' · '+on:''):'Nicht verbunden';
+  $('chDev').textContent=conn&&r?'Gerät: BoTwins-'+(r==='B'?'Base':'Orbit')+(on?' '+on:'')+' · die Nachricht geht an '+rname(r==='B'?'O':'B')+(pn?' · '+pn:''):'Verbinde dich mit einem Gerät, um zu schreiben.';
   $('chIn').placeholder=conn&&r?'Nachricht an '+rname(r==='B'?'O':'B')+' (max. 160 Zeichen)':'Nachricht (max. 160 Zeichen)';
   $('chSend').disabled=!(conn&&rxChar&&r);
 }
@@ -596,7 +610,7 @@ async function chatWrite(m){
 async function chatSend(){
   const t=$('chIn').value.trim(); if(!t||!chatCount()) return;
   const r=lastD&&lastD.own?lastD.own.role:null; if(!r||!rxChar){$('msg').textContent='Nicht verbunden';return}
-  const id=nextMid(), m={key:'o:'+r+':'+id,dir:'o',role:r,id,text:t,t:Date.now(),st:-1};
+  const id=nextMid(), m={key:'o:'+r+':'+id,dir:'o',role:r,id,text:t,t:Date.now(),st:-1,nm:(lastD&&lastD.own&&lastD.own.name)||''};
   msgs.push(m); msgPut(m); $('chIn').value=''; chatCount(); chatRender();
   try{ await chatWrite(m) }catch(e){ m.st=9; msgPut(m); chatRender(); $('msg').textContent='Nachricht nicht ans Gerät gekommen: '+e.message }
 }
@@ -615,7 +629,7 @@ function onMsgIn(p){      // N,id,rolle,text
   const id=+p[1], role=p[2], text=p.slice(3).join(',');
   if(!id||(role!=='B'&&role!=='O')) return;
   const key='i:'+role+':'+id; if(msgs.some(x=>x.key===key||x.key==='o:'+role+':'+id)) return;   // auch nicht, wenn dieses Handy sie selbst als diese Rolle gesendet hat (Nachlieferung nach Geraetewechsel)
-  const m={key,dir:'i',role,id,text,t:Date.now(),st:0,read:false};
+  const m={key,dir:'i',role,id,text,t:Date.now(),st:0,read:false,nm:(lastD&&lastD.peer&&lastD.peer.name)||''};
   msgs.push(m); msgPut(m);
   try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){} beep();
   if(chatVisible()) markRead(); else { unread++; }
@@ -658,7 +672,7 @@ async function attach(){
     let i;while((i=buf.indexOf('\n'))>=0){onLine(buf.slice(0,i));buf=buf.slice(i+1)}
   });
   await ch.startNotifications();
-  try{rxChar=await svc.getCharacteristic(RX);$('bSend').disabled=false;document.querySelectorAll('#ledSeg button').forEach(b=>b.disabled=false)}catch(e){rxChar=null}
+  try{rxChar=await svc.getCharacteristic(RX);$('bNm').disabled=false;$('bSend').disabled=false;document.querySelectorAll('#ledSeg button').forEach(b=>b.disabled=false)}catch(e){rxChar=null}
   sendOn=false;$('bSend').textContent='Senden: aus';
   setConn(true);
   try{wake=await navigator.wakeLock.request('screen')}catch(e){}
@@ -676,7 +690,7 @@ $('bConn').onclick=async()=>{
   try{
     dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]},{namePrefix:'BoTwins'}],optionalServices:[NUS]});
     dev.addEventListener('gattserverdisconnected',()=>{
-      sendOn=false;$('bSend').disabled=true;document.querySelectorAll('#ledSeg button').forEach(b=>b.disabled=true);
+      sendOn=false;$('bNm').disabled=true;$('bSend').disabled=true;document.querySelectorAll('#ledSeg button').forEach(b=>b.disabled=true);
       if(wanted){$('msg').textContent='Bluetooth-Verbindung verloren, die Aufnahme läuft weiter. Verbinde neu …';setConn(false);reconnectLoop()}
       else{$('msg').textContent='Bluetooth getrennt';setConn(false)}
     });
