@@ -1,7 +1,7 @@
 // Bo Twins Android-Huelle: macht "navigator.bluetooth" (Web Bluetooth) mit dem nativen Bluetooth-Plugin nutzbar,
 // haelt die App im Hintergrund am Leben (Vordergrunddienst), faengt die Zurueck-Taste ab und bietet ein sauberes Beenden.
 // Autor: Claude im Auftrag von Erich
-// Verlauf: 0.1 2026-12-16 10:00 erste Fassung (Bluetooth-Nachbau, Vordergrunddienst, Zurueck-Taste, Beenden) | 0.2 2026-12-16 22:00 Kopfzeile mit Verlauf, sonst unveraendert
+// Verlauf: 0.1 2026-12-16 10:00 erste Fassung (Bluetooth-Nachbau, Vordergrunddienst, Zurueck-Taste, Beenden) | 0.2 2026-12-16 22:00 Kopfzeile mit Verlauf | 0.3.1 2026-12-17 21:10 Geraetesuche nach Namen, dann nach Dienstkennung, dann ohne Filter (mit Firmware v10b fand die Suche nach Dienstkennung nichts)
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { BleClient } from '@capacitor-community/bluetooth-le';
@@ -69,9 +69,20 @@ if (Capacitor.isNativePlatform()) {
     async requestDevice(opts) {
       await ensureBle();
       const f = (opts && opts.filters) || [];
-      const services = [...new Set(f.flatMap(x => x.services || []).concat((opts && opts.optionalServices) || []).map(lc))];
-      const r = await BleClient.requestDevice({ services: services.length ? services.slice(0, 1) : undefined, optionalServices: services });
-      return new Dev(r.deviceId, r.name);
+      const opt = [...new Set(((opts && opts.optionalServices) || []).concat(f.flatMap(x => x.services || [])).map(lc))];
+      const prefix = (f.find(x => x.namePrefix) || {}).namePrefix;
+      // Suchfolge: 1 nach Namen (ab Firmware v10b steht er im Werbepaket; die Dienstkennung steht dort in der Scan-Antwort,
+      // und Android filtert nach Dienstkennung nur im Werbepaket), 2 nach Dienstkennung (Firmware v10a und aelter), 3 ohne Filter
+      const tries = [];
+      if (prefix) tries.push({ namePrefix: prefix, optionalServices: opt });
+      if (opt.length) tries.push({ services: opt.slice(0, 1), optionalServices: opt });
+      tries.push({ optionalServices: opt });
+      let last;
+      for (const t of tries) {
+        try { const r = await BleClient.requestDevice(t); return new Dev(r.deviceId, r.name); }
+        catch (e) { last = e; const m = String((e && e.message) || e); log('Suche fehlgeschlagen', JSON.stringify(t), m); if (/cancel|dismiss|abbr/i.test(m)) throw e; }
+      }
+      throw last;
     },
     async getAvailability() { return true; }
   };
