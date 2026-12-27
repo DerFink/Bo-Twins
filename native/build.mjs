@@ -6,6 +6,18 @@ const root = path.resolve('..'), www = path.resolve('www');
 fs.rmSync(www, { recursive: true, force: true }); fs.mkdirSync(www, { recursive: true });
 const cp = (a, b) => fs.cpSync(a, b, { recursive: true });
 fs.writeFileSync(path.join(www, 'index.html'), fs.readFileSync('start.html', 'utf8').replace('@VERSION@', JSON.parse(fs.readFileSync('package.json', 'utf8')).version));
+// Eingebaute Firmware (falls der Bau-Lauf sie kompiliert hat): www/firmware/<datei>.bin und firmware.json {file, version}
+const fwDir = path.resolve('fw');
+if (fs.existsSync(fwDir)) {
+  const bin = fs.readdirSync(fwDir).find(f => f.endsWith('.ino.bin'));
+  if (bin) {
+    const out = path.join(www, 'firmware'); fs.mkdirSync(out, { recursive: true });
+    cp(path.join(fwDir, bin), path.join(out, bin));
+    const v = (/_(v\d+[a-z]?)\.ino\.bin$/i.exec(bin) || [])[1] || '';
+    fs.writeFileSync(path.join(out, 'firmware.json'), JSON.stringify({ file: bin, version: v, size: fs.statSync(path.join(fwDir, bin)).size }));
+    console.log('Firmware eingebaut:', bin, v);
+  }
+}
 // Ballon-App
 const bal = path.join(www, 'ballon'); fs.mkdirSync(bal);
 for (const f of ['index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) if (fs.existsSync(path.join(root, f))) cp(path.join(root, f), path.join(bal, f));

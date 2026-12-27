@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 21:00
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 21:40
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v19 2026-12-27 21:40 Firmware-Update: eingebaute Firmware (von GitHub kompiliert, in der Android-App enthalten) mit einem Knopf waehlbar, Dateiauswahl bleibt als Alternative
  v18 2026-12-27 21:00 Karte: Ampel-Punkte oben rechts (wie auf den anderen Seiten), Knoepfe ADS-B, OGN, ICAO links daneben; Verkehr per Internet (adsb.lol mit Ersatz adsb.fi, OGN live.glidernet.org), Hinweis auf mobile Daten, eigene Sender ausgeblendet, Annaeherung rot blinkend und aufgezeichnet (CSV), Datenverbrauch
  v17 2026-12-27 20:10 Karte: Knopf ICAO (open flightmaps, gelb wenn an, wie in der Ballon-App) oben rechts; Verbindung und Funk als drei Ampel-Punkte wie auf den anderen Seiten; Profil und Dashboard beginnen unter der Kopfzeile
  v16a 2026-12-27 19:40 LED-Karte: Text "des verbundenen Trackers"
@@ -373,6 +374,7 @@ body.mapmode .hd,body.mapmode #msg{display:none}
   <!-- Update per Bluetooth: Datei waehlen, dann 3 s halten -->
   <div style="border-top:1px solid var(--line);margin:10px 0 8px"></div>
   <b style="font-size:13px;color:var(--mu)">Update per Bluetooth (ab Firmware v14)</b>
+  <button class="g" id="bFwBuilt" style="width:100%;margin:6px 0" hidden>Eingebaute Firmware verwenden</button>
   <input type="file" id="otaFile" accept=".bin,application/octet-stream" style="width:100%;margin:6px 0">
   <div id="otaInfo" style="font-size:13px;color:var(--mu)">Datei wählen: die <b>.ino.bin</b> aus der Arduino IDE (Sketch → Kompilierte Binärdatei exportieren), nicht die .merged.bin.</div>
   <div id="otaBar" hidden style="height:14px;background:#0b1118;border:1px solid var(--line);border-radius:8px;margin:8px 0;overflow:hidden"><div id="otaFill" style="height:100%;width:0;background:#2e9bff"></div></div>
@@ -407,7 +409,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // unit = Einheit der Windpfeile, prof/dash = Zustand der Fenster auf der Karte, tau = Taupunkt im Profil zeigen
 const cfg=Object.assign({icao:false,mob:false,pre:true,fadeH:4,unit:'km/h',prof:'open',dash:'full',tau:true},(()=>{ try{ return JSON.parse(localStorage.getItem('botwins_cfg')||'{}') }catch(e){ return {} } })());
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v18', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v19', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -1435,17 +1437,21 @@ function otaUi(){
     if(!$('otaMsg').dataset.keep) $('otaMsg').textContent=t;
   }
 }
-// Datei gewaehlt: pruefen (keine merged-Datei, Groesse, ESP32-Kennbyte 0xE9) und Pruefsumme rechnen
-$('otaFile').onchange=async e=>{
-  const f=e.target.files[0]; otaFile=null; $('otaMsg').dataset.keep='';
-  if(!f){ otaUi(); return; }
-  const buf=new Uint8Array(await f.arrayBuffer());
-  if(/merged/i.test(f.name)){ $('otaInfo').innerHTML='<span style="color:var(--bad)">Das ist die „merged“-Datei für USB. Für das Update bitte die <b>.ino.bin</b> nehmen.</span>'; otaUi(); return; }
+// Datei (gewaehlt oder eingebaut) pruefen: keine merged-Datei, Groesse, ESP32-Kennbyte 0xE9; dann Pruefsumme rechnen
+function otaSetFile(name,buf){
+  otaFile=null; $('otaMsg').dataset.keep='';
+  if(/merged/i.test(name)){ $('otaInfo').innerHTML='<span style="color:var(--bad)">Das ist die „merged“-Datei für USB. Für das Update bitte die <b>.ino.bin</b> nehmen.</span>'; otaUi(); return; }
   if(buf.length<100000||buf.length>3200000||buf[0]!==0xE9){ $('otaInfo').innerHTML='<span style="color:var(--bad)">Das sieht nicht wie ein Programm für den ESP32 aus (Größe '+buf.length+' Bytes, erstes Byte 0x'+(buf[0]||0).toString(16)+'; erwartet 0xE9).</span>'; otaUi(); return; }
-  otaFile={name:f.name,buf,size:buf.length,crc:crc32(buf)};
-  $('otaInfo').innerHTML='Datei <b>'+esc(f.name)+'</b>, '+buf.length+' Bytes, Prüfsumme '+otaFile.crc.toString(16).padStart(8,'0');
+  otaFile={name,buf,size:buf.length,crc:crc32(buf)};
+  $('otaInfo').innerHTML='Datei <b>'+esc(name)+'</b>, '+buf.length+' Bytes, Prüfsumme '+otaFile.crc.toString(16).padStart(8,'0');
   otaUi();
-};
+}
+$('otaFile').onchange=async e=>{ const f=e.target.files[0]; if(!f){ otaFile=null; otaUi(); return; } otaSetFile(f.name,new Uint8Array(await f.arrayBuffer())); };
+// Eingebaute Firmware (nur in der Android-App, wenn der Bau-Lauf bei GitHub sie kompiliert hat): Knopf statt Dateiauswahl
+fetch('../firmware/firmware.json').then(r=>r.ok?r.json():null).then(j=>{
+  if(!j||!j.file) return; $('bFwBuilt').hidden=false; $('bFwBuilt').textContent='Eingebaute Firmware '+(j.version||'')+' verwenden';
+  $('bFwBuilt').onclick=async()=>{ try{ const r=await fetch('../firmware/'+j.file); if(!r.ok) throw new Error('HTTP '+r.status); otaSetFile(j.file,new Uint8Array(await r.arrayBuffer())); }catch(e){ otaMsg('Eingebaute Firmware nicht lesbar: '+e.message,true); } };
+}).catch(()=>{});
 function otaMsg(t,bad){ $('otaMsg').dataset.keep='1'; $('otaMsg').innerHTML=bad?'<span style="color:var(--bad)">'+esc(t)+'</span>':esc(t); }
 // Fortschrittsbalken und Restzeit
 function otaProg(){
