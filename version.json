@@ -2,8 +2,8 @@
   "_hinweis": "Wird von der App in den Einstellungen gelesen (Versionen). Bei jeder neuen App- oder Firmware-Version mitpflegen. Autor: Claude im Auftrag von Erich",
   "stand": "2026-12-27",
   "app": {
-    "feld": "v20",
-    "android": "0.4.11",
+    "feld": "v21",
+    "android": "0.4.12",
     "apk": "https://github.com/DerFink/Bo-Twins/releases/download/android-neueste/BoTwins.apk"
   },
   "firmware": {
