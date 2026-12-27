@@ -20,7 +20,10 @@ jobs:
           arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index
           arduino-cli core install esp32:esp32
-          arduino-cli lib install "FastLED" "NimBLE-Arduino" "RadioLib" "Adafruit BME280 Library"
+          # RadioLib: die Firmware ist fuer die 7.x-Reihe geschrieben (8.x hat eine andere Schnittstelle); hoechste 7.x-Version suchen
+          RL=$(arduino-cli lib search RadioLib --format json | python3 -c "import sys,json,re; d=json.load(sys.stdin); v=[x for l in d.get('libraries',[]) if l['name']=='RadioLib' for x in l.get('available_versions',[])]; v=[x for x in v if x.startswith('7.')]; v.sort(key=lambda s:[int(n) for n in re.findall(r'\\d+',s)]); print(v[-1])")
+          echo "RadioLib $RL"
+          arduino-cli lib install "FastLED" "NimBLE-Arduino" "RadioLib@$RL" "Adafruit BME280 Library"
           arduino-cli lib list
       - name: Neueste Firmware kompilieren (XIAO ESP32S3, 8 MB, zwei Programmplaetze)
         run: |
