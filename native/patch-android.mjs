@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 const mp = 'android/app/src/main/AndroidManifest.xml';
 let m = fs.readFileSync(mp, 'utf8');
-const perms = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE', 'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK', 'android.permission.ACCESS_FINE_LOCATION'];
+const perms = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE', 'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK', 'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_FINE_LOCATION'];
 for (const p of perms) if (!m.includes(p)) m = m.replace('<application', `<uses-permission android:name="${p}" />\n    <application`);
 // Bluetooth-Rechte nach Anleitung des Plugins: Suche ohne Standortbezug (neverForLocation), sonst zeigt Android bei fehlendem Standortrecht keine Geraete
 if (!m.includes('neverForLocation')) {

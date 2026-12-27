@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 21:40
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 22:10
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v20 2026-12-27 22:10 Verkehr: Antippen eines Ziels zeigt Infofenster und die mitgeschriebene Spur (ADS-B und OGN), Statuszeile mit Anzahl oder Fehler, Ausgangspunkt Orbit, sonst Handy-GPS; Wetter und Verkehr laufen auch nur mit Handy-GPS (Position vom Handy)
  v19 2026-12-27 21:40 Firmware-Update: eingebaute Firmware (von GitHub kompiliert, in der Android-App enthalten) mit einem Knopf waehlbar, Dateiauswahl bleibt als Alternative
  v18 2026-12-27 21:00 Karte: Ampel-Punkte oben rechts (wie auf den anderen Seiten), Knoepfe ADS-B, OGN, ICAO links daneben; Verkehr per Internet (adsb.lol mit Ersatz adsb.fi, OGN live.glidernet.org), Hinweis auf mobile Daten, eigene Sender ausgeblendet, Annaeherung rot blinkend und aufgezeichnet (CSV), Datenverbrauch
  v17 2026-12-27 20:10 Karte: Knopf ICAO (open flightmaps, gelb wenn an, wie in der Ballon-App) oben rechts; Verbindung und Funk als drei Ampel-Punkte wie auf den anderen Seiten; Profil und Dashboard beginnen unter der Kopfzeile
@@ -88,6 +89,9 @@ body.mapmode .tabs{margin:0 0 6px}
 /* Verkehr: Symbol mit Beschriftung; bei Annaeherung rot und blinkend */
 .trf{position:absolute;left:-10px;top:-10px;white-space:nowrap;font-size:10px;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000}.trf svg{display:block}.trf span{position:absolute;left:20px;top:3px}
 .trf.conf{animation:trfblink .7s infinite}@keyframes trfblink{0%,100%{opacity:1}50%{opacity:.15}}
+#trfStat{position:absolute;z-index:1000;left:50%;bottom:104px;transform:translateX(-50%);background:rgba(10,16,25,.88);border:1px solid #33445e;border-radius:10px;padding:4px 10px;font-size:11px;color:#c7d3e8;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}#trfStat[hidden]{display:none}
+#trfBox{position:absolute;z-index:1001;left:8px;right:92px;bottom:134px;background:rgba(10,16,25,.94);border:1px solid #33445e;border-radius:12px;padding:8px 10px;font-size:12px}#trfBox[hidden]{display:none}#trfBox b{font-size:14px}#trfBox .x{position:absolute;right:6px;top:2px;background:none;border:none;color:#9aabc4;font-size:20px}#trfBox small{display:block;color:#7f90ad;word-break:break-all;margin-top:3px}
+.trf{pointer-events:auto;cursor:pointer}
 #trfDlg{position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}#trfDlg[hidden]{display:none}#trfDlg .box{background:#121c2e;border:1px solid #28395a;border-radius:16px;padding:18px;width:min(86vw,340px)}
 #icaoHint{position:absolute;z-index:1000;left:50%;bottom:150px;transform:translateX(-50%);background:rgba(10,16,25,.92);border:1px solid #ffc83d;color:#ffc83d;border-radius:10px;padding:7px 12px;font-size:12px}
 .leaflet-tile.tiles-ofm{background:rgba(238,238,232,.92)}   /* heller Untergrund, damit die Luftfahrtkarte auf der dunklen Karte lesbar bleibt */
@@ -213,7 +217,8 @@ body.mapmode .hd,body.mapmode #msg{display:none}
   <!-- schmale Kopfzeile auf der Karte: Verbindung und Funk, Details erst nach Antippen -->
   <!-- oben links: drei Ampel-Punkte (Bluetooth Handy-Geraet, Funk Base-Orbit, Aufnahme) wie auf den anderen Seiten; Antippen oeffnet die Details -->
   <div id="mchips"><button class="mchip" id="mcDots" title="Verbindung"><i id="mdBt"></i><i id="mdRf"></i><i id="mdRec"></i></button></div>
-  <button class="mchip" id="bAdsb" aria-pressed="false">ADS-B</button><button class="mchip" id="bOgn" aria-pressed="false">OGN</button><button class="mchip" id="bIcao" aria-pressed="false">ICAO</button><div id="trfDlg" hidden><div class="box"><b id="trfDlgT" style="font-size:16px">ADS-B einschalten?</b><p style="margin:10px 0;font-size:13px">Dafür werden <b>mobile Daten</b> verwendet (geschätzt etwa 1 bis 3 MB pro Stunde je Dienst). Der Verkehr um den Orbit wird alle 10 s aktualisiert, solange die App geöffnet ist. Nach dem Neustart sind die Knöpfe wieder aus.</p><div class="row"><button class="g" id="trfNo" style="flex:1">Abbrechen</button><button id="trfYes" style="flex:1;background:#ff6b9a;color:#0a1019;font-weight:700">Einschalten</button></div></div></div>
+  <button class="mchip" id="bAdsb" aria-pressed="false">ADS-B</button><button class="mchip" id="bOgn" aria-pressed="false">OGN</button><button class="mchip" id="bIcao" aria-pressed="false">ICAO</button><div id="trfStat" hidden></div><div id="trfBox" hidden></div>
+  <div id="trfDlg" hidden><div class="box"><b id="trfDlgT" style="font-size:16px">ADS-B einschalten?</b><p style="margin:10px 0;font-size:13px">Dafür werden <b>mobile Daten</b> verwendet (geschätzt etwa 1 bis 3 MB pro Stunde je Dienst). Der Verkehr um den Orbit wird alle 10 s aktualisiert, solange die App geöffnet ist. Nach dem Neustart sind die Knöpfe wieder aus.</p><div class="row"><button class="g" id="trfNo" style="flex:1">Abbrechen</button><button id="trfYes" style="flex:1;background:#ff6b9a;color:#0a1019;font-weight:700">Einschalten</button></div></div></div>
   <div id="icaoHint" hidden>Luftfahrtkarte: ab Zoom 7 sichtbar</div>
   <button id="bView" class="g">Radar</button>
   <!-- Funkdetails und Bedienung: nur nach Antippen der Chips -->
@@ -409,7 +414,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // unit = Einheit der Windpfeile, prof/dash = Zustand der Fenster auf der Karte, tau = Taupunkt im Profil zeigen
 const cfg=Object.assign({icao:false,mob:false,pre:true,fadeH:4,unit:'km/h',prof:'open',dash:'full',tau:true},(()=>{ try{ return JSON.parse(localStorage.getItem('botwins_cfg')||'{}') }catch(e){ return {} } })());
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v19', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v20', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -1138,10 +1143,23 @@ function wxRefresh(){
   el.textContent=WX?'Modell: Open-Meteo.com (CC BY 4.0), gültig '+new Date(WX.valid).toISOString().slice(11,16)+' UTC, Gitterpunkt '+WX.lat.toFixed(2)+' N, '+WX.lon.toFixed(2)+' E':'';
   if(WX) wxMsg('Modell von Open-Meteo.com (CC BY 4.0), gültig '+new Date(WX.valid).toISOString().slice(11,16)+' UTC, geladen '+new Date(WX.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr, Gitterpunkt '+WX.lat.toFixed(2)+' N, '+WX.lon.toFixed(2)+' E.');
 }
+// ---- Position vom Handy-GPS (einmalig, hoechstens 10 min alt): Ersatz, wenn noch kein Tracker eine Position liefert
+// Gebraucht fuer Wetter und Verkehr, wenn nur das Handy-GPS an ist. Die Android-App fragt beim ersten Mal nach der Standort-Erlaubnis.
+let phonePos=null, phoneBusy=null;
+function phoneLoc(){
+  if(phonePos&&Date.now()-phonePos.t<600e3) return Promise.resolve(phonePos);
+  if(!navigator.geolocation) return Promise.resolve(null);
+  if(phoneBusy) return phoneBusy;
+  phoneBusy=new Promise(res=>navigator.geolocation.getCurrentPosition(
+    p=>{ phonePos={lat:p.coords.latitude,lon:p.coords.longitude,alt:p.coords.altitude,t:Date.now()}; phoneBusy=null; res(phonePos); },
+    ()=>{ phoneBusy=null; res(null); },{enableHighAccuracy:false,timeout:15000,maximumAge:600000}));
+  return phoneBusy;
+}
 async function loadWx(manual){
   if(wxBusy) return false;
-  const ref=(orbit&&!isNaN(orbit.lat)&&orbit.lat)?orbit:((base&&!isNaN(base.lat)&&base.lat)?base:null);
-  if(!ref){ wxMsg('Noch keine Position. Das Wetter wird nach dem ersten GPS-Fix geladen.'); return false; }
+  let ref=(orbit&&!isNaN(orbit.lat)&&orbit.lat)?orbit:((base&&!isNaN(base.lat)&&base.lat)?base:null), fromPhone=false;
+  if(!ref){ wxBusy=true; wxMsg('Hole die Position vom Handy-GPS …'); const pp=await phoneLoc(); wxBusy=false; if(pp){ ref=pp; fromPhone=true; } }   // kein Tracker-Fix: Handy-GPS
+  if(!ref){ wxMsg('Noch keine Position (weder Tracker noch Handy-GPS). Standort am Handy einschalten und erlauben.'); return false; }
   if(!netAllowed(manual,'wx')){ wxMsg(navigator.onLine===false?'Kein Netz.':'Nur mobile Daten da: Schalter „Wetterdaten auch über mobile Daten laden“ oder den Knopf drücken.'); return false; }
   wxBusy=true; wxMsg('Lade Wetterdaten …');
   try{
@@ -1161,7 +1179,7 @@ async function loadWx(manual){
     rows.sort((a,b)=>a.z-b.z); if(rows.length<3) throw new Error('zu wenige Höhenstufen');
     WX={t:now,valid:tt[k],lat:+j.latitude,lon:+j.longitude,elev,rows}; wxFail=0;
     try{ localStorage.setItem('botwins_wx',JSON.stringify(WX)); }catch(e){}
-    wxRefresh(); drawMapProf(true); drawProfile(); return true;
+    wxRefresh(); if(fromPhone) wxMsg($('wxInfo').textContent+' (Position vom Handy-GPS)'); drawMapProf(true); drawProfile(); return true;
   }catch(e){ wxFail=Date.now(); wxMsg('Wetterdaten nicht geladen: '+(e.name==='AbortError'?'Zeitüberschreitung':e.message)); return false; }
   finally{ wxBusy=false; }
 }
@@ -1178,6 +1196,8 @@ function autoNet(force){
   if(!wxBusy&&(!WX||n-WX.t>3600e3)&&n-wxFail>300e3&&netAllowed(false,'wx')) loadWx(false);
   if(map&&!preDone&&fitted) prefetchView(false);
 }
+// Auch ohne Tracker: kurz nach dem Start und dann jede Minute versuchen (Position kommt notfalls vom Handy-GPS)
+setTimeout(()=>autoNet(true),3000); setInterval(()=>autoNet(false),60000);
 // ---------- Wind aus der Drift des Orbits ----------
 // Der Ballon treibt mit dem Wind: sein Weg ueber Grund (Geschwindigkeit und Kurs aus 20 bis 45 s) ist der Wind in dieser Hoehe.
 // Nur ab 3 km/h und ab 20 m ueber Start (darunter ist es Rollen oder Stehen). Die Pfeile verblassen mit dem Alter (Einstellung, Standard 4 h).
@@ -1528,7 +1548,8 @@ function trfAdsbParse(txt){   // adsb.lol / adsb.fi: {"ac":[{hex,flight,lat,lon,
   for(const a of (j.ac||j.aircraft||[])){
     if(typeof a.lat!=='number'||typeof a.lon!=='number') continue; if(a.seen_pos>30) continue;
     const ab=a.alt_baro!==undefined?a.alt_baro:a.alt_geom; const altM=ab==='ground'?0:(typeof ab==='number'?ab*FT:NaN);
-    out.push({k:'adsb',id:String(a.hex||'').toLowerCase(),name:(a.flight||a.r||a.hex||'?').trim(),lat:a.lat,lon:a.lon,altM,kmh:typeof a.gs==='number'?a.gs*KT:NaN,track:typeof a.track==='number'?a.track:NaN});
+    out.push({k:'adsb',id:String(a.hex||'').toLowerCase(),name:(a.flight||a.r||a.hex||'?').trim(),lat:a.lat,lon:a.lon,altM,kmh:typeof a.gs==='number'?a.gs*KT:NaN,track:typeof a.track==='number'?a.track:NaN,
+      typ:a.t||'',reg:a.r||'',rate:typeof a.baro_rate==='number'?a.baro_rate*0.00508:NaN,sqk:a.squawk||''});
   }
   return out;
 }
@@ -1553,9 +1574,10 @@ async function trfOgn(c){
   const out=trfOgnParse(await trfGet(u,'ogn')); if(!out.length&&false) throw new Error('keine lesbaren Daten'); return out;
 }
 // ---- Einschaetzen: eigener Sender? Annaeherung? ----
-function trfCenter(){
-  if(orbit&&!isNaN(orbit.lat)&&orbit.lat!==0) return {lat:orbit.lat,lon:orbit.lon,alt:orbit.alt,kmh:isNaN(orbit.kmh)?0:orbit.kmh,hdg:hdgOrbit(),orb:true};
-  if(!map) return null; const c=map.getCenter(); return {lat:c.lat,lon:c.lng,alt:NaN,kmh:0,hdg:NaN,orb:false};
+async function trfCenter(){   // Ausgangspunkt: Orbit, sonst Handy-GPS, sonst Kartenmitte
+  if(orbit&&!isNaN(orbit.lat)&&orbit.lat!==0) return {lat:orbit.lat,lon:orbit.lon,alt:orbit.alt,kmh:isNaN(orbit.kmh)?0:orbit.kmh,hdg:hdgOrbit(),orb:true,src:'Orbit'};
+  const pp=await phoneLoc(); if(pp) return {lat:pp.lat,lon:pp.lon,alt:NaN,kmh:0,hdg:NaN,orb:false,src:'Handy'};
+  if(!map) return null; const c=map.getCenter(); return {lat:c.lat,lon:c.lng,alt:NaN,kmh:0,hdg:NaN,orb:false,src:'Kartenmitte'};
 }
 function trfIsOwn(t,c){
   const ids=[(cfg.ownAdsb||'').toLowerCase().trim(),(cfg.ownOgn||'').toLowerCase().trim()].filter(Boolean);
@@ -1584,31 +1606,60 @@ function trfRecord(t,c,a){   // Annaeherung festhalten (hoechstens alle 30 s je 
   trfSave(); trfRenderEv(); try{ if(navigator.vibrate) navigator.vibrate([60,40,60]); }catch(e){}
 }
 // ---- Ablauf ----
+// Spuren (mitgeschriebene Positionen) und Auswahl: Antippen eines Ziels zeigt Infofenster und Spur
+trf.trails={}; trf.cur={}; trf.sel=null; trf.selLayer=null; trf.fit=false;
+function trfKey(t){ return t.k+':'+t.id; }
+function trfTrail(t,now){   // Position anhaengen (nur wenn neu), hoechstens 300 Punkte je Ziel
+  const k=trfKey(t), a=trf.trails[k]||(trf.trails[k]={pts:[],seen:0}); a.seen=now;
+  const l=a.pts[a.pts.length-1]; if(!l||l[0]!==t.lat||l[1]!==t.lon){ a.pts.push([t.lat,t.lon]); if(a.pts.length>300) a.pts.shift(); }
+}
+function trfShowSel(){
+  if(trf.selLayer){ trf.selLayer.remove(); trf.selLayer=null; }
+  const t=trf.sel&&trf.cur[trf.sel]; const box=$('trfBox');
+  if(!t){ box.hidden=true; return; }
+  const col=t.k==='adsb'?'#ff6b9a':'#4cc9ff', tr=trf.trails[trf.sel], c=trf.ctr;
+  if(tr&&tr.pts.length>1&&map) trf.selLayer=L.polyline(tr.pts,{color:col,weight:3,opacity:.85,dashArray:'6 5'}).addTo(map);
+  const [d,b]=c?distBrg(c.lat,c.lon,t.lat,t.lon):[NaN,NaN], n=v=>isNaN(v)?'?':v;
+  const rows=[t.k==='adsb'?(t.typ||t.reg?esc((t.typ||'')+(t.reg?' · '+t.reg:'')):''):'OGN-Ziel',
+    'Höhe '+(isNaN(t.altM)?'?':Math.round(t.altM)+' m')+' · '+(isNaN(t.kmh)?'?':Math.round(t.kmh)+' km/h')+' · Kurs '+(isNaN(t.track)?'?':Math.round(t.track)+'°'),
+    t.k==='adsb'&&!isNaN(t.rate)?'Steigen '+(t.rate>=0?'+':'')+t.rate.toFixed(1).replace('.',',')+' m/s'+(t.sqk?' · Squawk '+esc(t.sqk):''):'',
+    c?('Abstand '+(d/1000).toFixed(1).replace('.',',')+' km, Peilung '+Math.round(b)+'° ab '+esc(c.src)):''].filter(Boolean);
+  box.innerHTML='<button class="x" id="trfX">×</button><b style="color:'+col+'">'+esc(t.name)+'</b><br>'+rows.join('<br>')+'<br><small>Spur: '+(tr?tr.pts.length:0)+' Punkte seit dem Einschalten</small>'+(t.k==='ogn'&&t.raw?'<small>Rohdaten: '+esc(t.raw.join(','))+'</small>':'');
+  box.hidden=false; $('trfX').onclick=()=>{ trf.sel=null; trfShowSel(); };
+}
 async function trfTick(){
   if(trf.busy||(!trf.adsb&&!trf.ogn)||document.hidden||!map) return;
-  const c=trfCenter(); if(!c) return; trf.busy=true;
+  trf.busy=true;
   try{
+    const c=await trfCenter(); if(!c) return; trf.ctr=c;
     const jobs=[]; if(trf.adsb) jobs.push(trfAdsb(c).then(r=>({k:'adsb',r}),e=>({k:'adsb',e}))); if(trf.ogn) jobs.push(trfOgn(c).then(r=>({k:'ogn',r}),e=>({k:'ogn',e})));
     const res=await Promise.all(jobs); if(!trf.layer) trf.layer=L.layerGroup().addTo(map); trf.layer.clearLayers();
-    let n=0;
+    const now=Date.now(), pts=[]; trf.cur={};
     ['adsb','ogn'].forEach(k=>{ if(!trf[k]) return; const x=res.find(q=>q.k===k); if(!x) return;
-      if(x.e){ trf.last[k]={t:Date.now(),err:x.e.name==='AbortError'?'Zeitüberschreitung':x.e.message}; return; }
+      if(x.e){ trf.last[k]={t:now,err:x.e.name==='AbortError'?'Zeitüberschreitung':x.e.message}; return; }
       let cnt=0, own=0;
-      for(const t of x.r){ if(trfIsOwn(t,c)){ own++; continue; } const a=trfAssess(t,c); cnt++;
-        L.marker([t.lat,t.lon],{icon:trfIcon(t,a.conflict),interactive:false,keyboard:false,zIndexOffset:300}).addTo(trf.layer); n++;
+      for(const t of x.r){ if(trfIsOwn(t,c)){ own++; continue; } const a=trfAssess(t,c); cnt++; const key=trfKey(t); trf.cur[key]=t; trfTrail(t,now); pts.push([t.lat,t.lon]);
+        L.marker([t.lat,t.lon],{icon:trfIcon(t,a.conflict),interactive:true,keyboard:false,zIndexOffset:300}).on('click',()=>{ trf.sel=key; trfShowSel(); }).addTo(trf.layer);
         if(a.conflict) trfRecord(t,c,a); }
-      trf.last[k]={t:Date.now(),n:cnt,own};
+      trf.last[k]={t:now,n:cnt,own};
     });
+    for(const k in trf.trails) if(now-trf.trails[k].seen>900000) delete trf.trails[k];   // 15 min nicht gesehen: Spur verwerfen
+    if(trf.sel&&!trf.cur[trf.sel]) trf.sel=null;
+    trfShowSel();
+    if(trf.fit&&pts.length){ trf.fit=false; const bnd=map.getBounds(); if(!pts.some(p=>bnd.contains(p))) map.fitBounds(L.latLngBounds(pts.concat([[c.lat,c.lon]])),{maxZoom:12,padding:[40,40]}); }   // nach dem Einschalten einmal dorthin schauen, wo der Verkehr ist
   }finally{ trf.busy=false; trfSave(); trfInfo(); }
 }
 function trfInfo(){
   const f=(k,l)=>{ const s=trf.last[k]; if(!trf[k]) return l+': aus'; if(!s) return l+': wartet …'; return l+': '+(s.err?'Fehler ('+s.err+')':s.n+' Ziele'+(s.own?', '+s.own+' eigene ausgeblendet':''))+' · '+new Date(s.t).toLocaleTimeString('de-DE'); };
   $('trfInfo').textContent=f('adsb','ADS-B')+'  |  '+f('ogn','OGN');
+  const st=['adsb','ogn'].filter(k=>trf[k]).map(k=>{ const q=trf.last[k], l=k==='adsb'?'ADS-B':'OGN'; return !q?l+' …':(q.err?l+' Fehler: '+q.err:l+' '+q.n+(q.own?' (+'+q.own+' eigene)':'')); });
+  $('trfStat').hidden=!st.length; $('trfStat').textContent=st.join(' · ')+(trf.ctr&&st.length?' · um '+trf.ctr.src:'');   // Anzahl oder Fehler direkt auf der Karte
   $('trfUse').textContent='Datenverbrauch (grob, unkomprimiert gezählt): ADS-B '+(trfBytes.adsb/1048576).toFixed(2).replace('.',',')+' MB, OGN '+(trfBytes.ogn/1048576).toFixed(2).replace('.',',')+' MB';
 }
 function trfSet(k,on){
   trf[k]=on; $(k==='adsb'?'bAdsb':'bOgn').classList.toggle('on',on); $(k==='adsb'?'bAdsb':'bOgn').setAttribute('aria-pressed',on?'true':'false');
-  if(!on&&trf.layer&&!trf.adsb&&!trf.ogn) trf.layer.clearLayers();
+  if(!on&&trf.layer&&!trf.adsb&&!trf.ogn){ trf.layer.clearLayers(); trf.sel=null; trfShowSel(); }
+  if(on) trf.fit=true;
   if(on){ trf.last[k]=null; trfTick(); } else trfInfo();
   if(!trf.timer) trf.timer=setInterval(trfTick,TRF_EVERY);
 }
