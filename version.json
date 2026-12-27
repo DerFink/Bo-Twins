@@ -1,0 +1,19 @@
+{
+  "_hinweis": "Wird von der App in den Einstellungen gelesen (Versionen). Bei jeder neuen App- oder Firmware-Version mitpflegen. Autor: Claude im Auftrag von Erich",
+  "stand": "2026-12-27",
+  "app": {
+    "feld": "v15",
+    "android": "0.4.3",
+    "apk": "https://github.com/DerFink/Bo-Twins/releases/download/android-neueste/BoTwins.apk"
+  },
+  "firmware": {
+    "benoetigt": "v13",
+    "neueste": "v13",
+    "datei": "https://raw.githubusercontent.com/DerFink/Bo-Twins/main/firmware/bo_twins_v13/bo_twins_v13.ino",
+    "neu_in": {
+      "v11": "Gerätename",
+      "v12": "Aufzeichnung ohne Handy (Tracks im Gerät)",
+      "v13": "Landungsmarke im Track"
+    }
+  }
+}

@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 17:40
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 18:10
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v15 2026-12-27 18:10 Einstellungen: Versionen (Feld-App, Android-App, Firmware der Tracker aus der Datenzeile Feld 30, benoetigte Firmware), Pruefen auf neue Version (version.json auf GitHub: im WLAN von selbst, mobil auf Knopfdruck), Laden der neuen APK und der Firmware-Datei, Knopf "Drahtlos aktualisieren" nur vorbereitet
  v14 2026-12-27 17:40 Neue Bedienung: feste Tab-Leiste unten auf allen Seiten (Uebersicht, Karte, Profil, Fahrt, Chat, Einstellungen); drei Status-Punkte in der Kopfzeile, die ausfuehrliche Verbindungsuebersicht steht nur noch auf der Uebersicht;
      Seite Test ersetzt durch Einstellungen (Boden neu mit 3 s Halten, Geraetename, LED, Daten und Karte, Werkzeuge, App-Version); Karte randlos mit einklappbarem Vertikalprofil (Temperatur, Taupunkt, verblassende Windpfeile aus der Drift) und verkleinerbarem Dashboard (Heading mit Kompassband);
      Landungserkennung fragt nach "Boden neu" (3 s Halten, Marke "Landung" im Track, Firmware v13); Wetter-Modellprofil (Open-Meteo) auch ueber mobile Daten auf Wunsch; Kartenkacheln werden im Geraet zwischengespeichert und rund um den Ausschnitt vorgeladen
@@ -326,7 +327,21 @@ body.mapmode .hd,body.mapmode #msg{display:none}
    <div style="margin-top:8px"><button id="bSend" class="g" disabled>Senden: aus</button> <small>Mit Firmware v7 senden beide Geräte dauernd. Der Knopf wirkt nur bei v6 oder AUTO_SEND 0.</small></div></div>
   <div class="card"><b>Fremdsignale</b> <small id="fSum">noch keine</small><table id="fTab" style="margin-top:6px"></table></div>
  </details>
- <div class="card"><b>App-Version</b><br><small id="verTxt">-</small></div>
+ <!-- Versionen: App, Tracker-Firmware, Aktualisieren -->
+ <div class="card"><b>Versionen</b>
+  <div class="swl"><span id="verTxt" style="flex:1">-</span><button id="bVerCheck" class="g" style="padding:8px 14px">Prüfen</button></div>
+  <div id="verMsg" style="font-size:13px;color:var(--mu)">Noch nicht geprüft.</div>
+  <div class="row" id="rowVerGet" hidden><button id="bVerGet" style="flex:1;background:#ff9f1c;color:#1a1000;font-weight:700">Neue Android-App laden</button></div>
+  <div style="border-top:1px solid var(--line);margin:10px 0 6px"></div>
+  <b style="font-size:13px;color:var(--mu)">Tracker · benötigt: Firmware <span id="fwReq">v13</span></b>
+  <table id="fwTab" style="margin-top:4px"></table>
+  <small id="fwHint" style="display:block;margin-top:4px">Nur das verbundene Gerät meldet seine Version. Mit dem anderen Gerät verbinden, um es zu prüfen; die App merkt sich beide.</small></div>
+ <div class="card"><b>Firmware aktualisieren</b>
+  <div id="fwMsg" style="font-size:13px;margin:6px 0">-</div>
+  <div class="row" id="rowFwGet" hidden><button id="bFwGet" style="flex:1;background:#ff9f1c;color:#1a1000;font-weight:700">Firmware laden (Datei)</button></div>
+  <small id="fwHow" hidden style="display:block;margin-bottom:6px">Danach am PC in der Arduino IDE öffnen (Ordner mit gleichem Namen wie die Datei) und auf das Gerät aufspielen.</small>
+  <button class="g" id="bFwOta" style="width:100%" disabled>Drahtlos aktualisieren (vorbereitet)</button>
+  <small>Noch nicht aktiv: braucht eine neue Flash-Aufteilung und eine Update-Funktion in der Firmware.</small></div>
 </div>
 
 <small id="hint"></small>
@@ -354,7 +369,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // unit = Einheit der Windpfeile, prof/dash = Zustand der Fenster auf der Karte, tau = Taupunkt im Profil zeigen
 const cfg=Object.assign({mob:false,pre:true,fadeH:4,unit:'km/h',prof:'open',dash:'full',tau:true},(()=>{ try{ return JSON.parse(localStorage.getItem('botwins_cfg')||'{}') }catch(e){ return {} } })());
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v14', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v15', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -386,7 +401,7 @@ function heightBaro(o,b){
 function nm(x){ return (x&&x!=='-')?x:''; }
 function parse(p){
   const g=i=>p[i];
-  const o={role:g(12), T:num(g(2)),H:num(g(3)),P:num(g(4)),fix:g(5)==='1',sats:+g(6),lat:num(g(7)),lon:num(g(8)),alt:num(g(9)),bat:num(g(10)),usb:g(11)==='1',kmh:num(g(21)),led:num(g(39)),name:nm(g(40)),trk:parseInt(g(42))||0};
+  const o={role:g(12), T:num(g(2)),H:num(g(3)),P:num(g(4)),fix:g(5)==='1',sats:+g(6),lat:num(g(7)),lon:num(g(8)),alt:num(g(9)),bat:num(g(10)),usb:g(11)==='1',kmh:num(g(21)),led:num(g(39)),name:nm(g(40)),trk:parseInt(g(42))||0,fw:g(29)||''};
   o.Td=dew(o.T,o.H);
   const pr={role:g(18),lat:num(g(26)),lon:num(g(27)),alt:num(g(33)),T:num(g(34)),H:num(g(35)),P:num(g(36)),bat:num(g(37)),sats:num(g(38)),fix:!isNaN(num(g(26)))};
   pr.name=nm(g(41)); pr.Td=dew(pr.T,pr.H);
@@ -442,7 +457,7 @@ function onLine(line){
   if(p[0]==='N'&&p.length>=4){onMsgIn(p);return}
   if(p[0]==='A'&&p.length===3){onMsgAck(p);return}
   if(p[0]!=='D'||p.length<19) return;
-  const d=parse(p); lastD=d; roleChange(d.own.role);
+  const d=parse(p); lastD=d; roleChange(d.own.role); noteFw(d.own);
   $('trkLive').textContent=d.own.trk?'· Gerät zeichnet gerade Fahrt '+d.own.trk+' auf':'· Gerät zeichnet nicht auf (kein GPS-Fix seit dem Einschalten)';
   const now=devTime(d.ms);
   const newPeer=d.peerOk&&d.peerSeq!==lastPeerSeq; if(d.peerOk) lastPeerSeq=d.peerSeq;
@@ -1271,9 +1286,75 @@ $('swPre').checked=cfg.pre; $('swPre').onchange=e=>{ cfg.pre=e.target.checked; c
 $('swLight').checked=!darkMap; $('swLight').onchange=e=>{ darkMap=!e.target.checked; try{localStorage.setItem('botwins_mapdark',darkMap?'1':'0')}catch(_){} setTiles(); setEvalTiles(); };
 $('selFade').value=String(cfg.fadeH); $('selFade').onchange=e=>{ cfg.fadeH=+e.target.value; cfgSave(); wsCache.n=-1; drawMapProf(true); };
 $('bWx').onclick=()=>loadWx(true);
-$('verTxt').textContent=APP_VER+' · '+(ANDROID_V.startsWith('__')?'Browser-Version':'Android-App '+ANDROID_V);
-$('sdots').onclick=()=>document.querySelector('.tabs button[data-p=live]').click();
+/*Versionen siehe unten*/ $('sdots').onclick=()=>document.querySelector('.tabs button[data-p=live]').click();
 wxRefresh(); applyPanels();
+
+// ======================================================================
+// v15: Versionen und Aktualisieren
+// ======================================================================
+// REQ_FW = Firmware, die diese App mindestens braucht (version.json kann den Wert ueberschreiben).
+// FW_NEU = was ab welcher Firmware-Version dazukam (fuer den Hinweis bei zu alter Firmware).
+const VER_URL='https://raw.githubusercontent.com/DerFink/Bo-Twins/main/version.json';
+let REQ_FW='v13', VJ=null; try{ VJ=JSON.parse(localStorage.getItem('botwins_ver')||'null') }catch(e){}
+const FW_NEU={11:'Gerätename',12:'Aufzeichnung ohne Handy (Tracks im Gerät)',13:'Landungsmarke im Track'};
+let fwSeen={}; try{ fwSeen=JSON.parse(localStorage.getItem('botwins_fw')||'{}') }catch(e){}   // zuletzt gesehene Firmware je Rolle: {O:{name,fw,t},B:{...}}
+const fwNum=v=>{ const m=/^v(\d+)([a-z]?)/i.exec(v||''); return m?(+m[1])*10+(m[2]?m[2].toLowerCase().charCodeAt(0)-96:0):NaN; };   // v13 -> 130, v10b -> 102
+const verCmp=(a,b)=>{ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<3;i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d; } return 0; };
+function noteFw(o){   // aus der Datenzeile: Firmware des verbundenen Geraets merken
+  if(!o||!/^v\d/i.test(o.fw||'')) return;
+  const r=o.role==='B'?'B':'O', old=fwSeen[r];
+  if(old&&old.fw===o.fw&&old.name===(o.name||'')) return;
+  fwSeen[r]={name:o.name||'',fw:o.fw,t:Date.now()}; try{ localStorage.setItem('botwins_fw',JSON.stringify(fwSeen)); }catch(e){} renderVer();
+}
+function renderVer(){
+  const req=(VJ&&VJ.firmware&&VJ.firmware.benoetigt)||REQ_FW; $('fwReq').textContent=req; const rn=fwNum(req);
+  const rows=[], bad=[]; let unknown=0;
+  [['O','Orbit'],['B','Base']].forEach(([r,lab])=>{
+    const s=fwSeen[r]; const nm=lab+(s&&s.name?' „'+s.name+'“':'');
+    if(!s){ unknown++; rows.push('<tr><td>'+esc(nm)+'</td><td style="text-align:right;color:var(--mu)">noch nicht gelesen</td></tr>'); return; }
+    const ok=fwNum(s.fw)>=rn; if(!ok) bad.push({lab:nm,fw:s.fw});
+    rows.push('<tr><td>'+esc(nm)+'</td><td style="text-align:right">Firmware '+esc(s.fw)+' <b style="color:'+(ok?'var(--ok)':'#ff9f1c')+'">'+(ok?'✓':'⚠ zu alt')+'</b></td></tr>');
+  });
+  $('fwTab').innerHTML=rows.join('');
+  // Hinweis und Knopf zur Firmware-Datei
+  const get=VJ&&VJ.firmware&&VJ.firmware.datei;
+  if(bad.length){
+    const miss=[]; const neu=(VJ&&VJ.firmware&&VJ.firmware.neu_in)||{}; Object.keys(neu).concat(Object.keys(FW_NEU).map(k=>'v'+k)).forEach(k=>{ if(!miss.includes(k)) miss.push(k); });
+    const lack=bad.map(b=>{ const have=fwNum(b.fw); const l=miss.filter(k=>fwNum(k)>have&&fwNum(k)<=rn).map(k=>neu[k]||FW_NEU[parseInt(k.slice(1))]).filter(Boolean); return b.lab+' hat '+b.fw+(l.length?': es fehlt '+l.join(', '):''); });
+    $('fwMsg').innerHTML='<span style="color:#ff9f1c">'+esc(lack.join('. '))+'. Die App läuft trotzdem, nur diese Funktionen fehlen.</span>';
+  } else if(unknown) $('fwMsg').innerHTML='<span style="color:var(--mu)">'+(unknown===2?'Noch kein Tracker gelesen: verbinden, dann steht hier die Version.':'Ein Tracker ist noch nicht gelesen: mit ihm verbinden, um ihn zu prüfen.')+'</span>';
+  else $('fwMsg').innerHTML='<span style="color:var(--ok)">Beide Tracker haben die benötigte Version.</span>';
+  $('rowFwGet').hidden=$('fwHow').hidden=!(get&&(bad.length||(VJ&&fwNum(VJ.firmware.neueste)>rn)));
+  if(!$('rowFwGet').hidden) $('bFwGet').textContent='Firmware '+(VJ.firmware.neueste||'')+' laden (Datei)';
+}
+async function checkVer(manual){
+  if(!netAllowed(manual,'wx')){ $('verMsg').textContent=navigator.onLine===false?'Kein Netz.':'Nur mobile Daten da: „Prüfen“ drücken (oder Schalter „mobile Daten“ in den Einstellungen).'; return; }
+  $('verMsg').textContent='Prüfe …';
+  try{
+    const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),10000);
+    const r=await fetch(VER_URL+'?t='+Date.now(),{signal:ctl.signal,cache:'no-store'}); clearTimeout(to); if(!r.ok) throw new Error('HTTP '+r.status);
+    VJ=await r.json(); VJ.geprueft=Date.now(); try{ localStorage.setItem('botwins_ver',JSON.stringify(VJ)); }catch(e){}
+  }catch(e){ $('verMsg').textContent='Nicht geprüft: '+(e.name==='AbortError'?'Zeitüberschreitung':e.message); return; }
+  showVer();
+}
+function showVer(){
+  const real=!ANDROID_V.startsWith('__'); let neu=false, txt='Noch nicht geprüft.';
+  if(VJ&&VJ.app){
+    const a=VJ.app;
+    if(real){ neu=verCmp(a.android,ANDROID_V)>0; txt=neu?'Neu: Android-App '+a.android+' verfügbar (installiert: '+ANDROID_V+').':'✓ Android-App aktuell (GitHub: '+a.android+').'; }
+    else { neu=fwNum(a.feld)>fwNum(APP_VER.replace('Feld-App ','')); txt=neu?'Neu: Feld-App '+a.feld+' verfügbar. Im Browser lädt die Seite neu; die Android-App gibt es als APK.':'✓ Feld-App aktuell (GitHub: '+a.feld+').'; }
+    txt+=' Geprüft '+new Date(VJ.geprueft||Date.now()).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' Uhr.';
+  }
+  $('verMsg').innerHTML=neu?'<b style="color:#ff9f1c">'+esc(txt)+'</b>':esc(txt);
+  $('rowVerGet').hidden=!(neu&&real); renderVer();
+}
+$('bVerCheck').onclick=()=>checkVer(true);
+$('bVerGet').onclick=()=>{ if(VJ&&VJ.app) window.open(VJ.app.apk,'_blank'); };   // Android fragt danach nach der Installation
+$('bFwGet').onclick=()=>{ if(VJ&&VJ.firmware) window.open(VJ.firmware.datei,'_blank'); };
+$('verTxt').textContent=APP_VER+' · '+(ANDROID_V.startsWith('__')?'Browser-Version':'Android-App '+ANDROID_V);
+showVer();
+// einmal je 6 Stunden von selbst pruefen (WLAN, oder mobil wenn erlaubt)
+if(!VJ||Date.now()-(VJ.geprueft||0)>6*3600e3) setTimeout(()=>checkVer(false),4000);
 
 // ---------- Tabs ----------
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
