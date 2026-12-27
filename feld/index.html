@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-17 23:05
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 15:50
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -16,6 +16,7 @@
      Absender per Rolle und Farbe markiert (Base blau, Orbit gelb), Hinweis bei Geraete-/Rollenwechsel, Verlauf im Browser gesichert, Export als CSV; Ton, Vibration und Zaehler bei neuer Nachricht
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
+ v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
  v12 2026-12-17 23:05 Seite "Karte" im Vollbild (nur Karte, Symbole mit Namen, Folgen-Leiste Orbit/Beide/Base, Info-Kasten nur nach Antippen des Ballons, Funkdetails nur nach Antippen der Funkanzeige, dunkle/helle Karte);
      neue Seite "Fahrt" (Auswertung): Route auf der Karte nach Hoehe eingefaerbt, Hoehenverlauf mit Cursor (Cursor und Karte verknuepft), Kennzahlen Dauer, Strecke, hoechster Punkt, Sinkrate am Ende
  v9 2026-11-29 19:55 Ladeanzeige in der Akku-Kachel (USB: "laedt"), Karte "LED-Helligkeit" (Hell, Mittel, Wenig, Aus; Befehl L0 bis L3 an die Firmware v9, wird im Geraet gespeichert), Feld 40 der Datenzeile (LED-Stufe)
@@ -148,6 +149,7 @@ body.mapmode .tabs{margin:0 0 6px}
    <div class="kv"><span>Pakete (gesendet / empfangen)</span><b id="lpPk">-</b></div>
    <div class="kv"><span>Akku Orbit</span><b id="lpBat">-</b></div>
    <div class="kv"><span>GPS Orbit / Base</span><b id="lpGps">-</b></div>
+   <div class="kv"><span>Aufzeichnung im Gerät</span><b id="lpTrk">-</b></div>
    <div class="bt"><button id="lpConn">Verbinden</button><button id="lpRec" class="g">Aufnahme starten</button></div>
    <div class="bt"><button id="lpTheme" class="g">Karte hell/dunkel</button></div>
   </div>
@@ -163,6 +165,11 @@ body.mapmode .tabs{margin:0 0 6px}
 
 <!-- ============ FAHRT (Auswertung) ============ -->
 <div class="page" id="p-eval">
+ <div class="card"><b>Aufzeichnungen im Gerät</b> <small id="trkLive">-</small>
+  <small style="display:block;margin:4px 0">Das Gerät zeichnet ab dem ersten GPS-Fix selbst auf (jede Sekunde), auch ohne Handy. Jedes Einschalten beginnt einen neuen Track; der Speicher wird alle 5 min gesichert.</small>
+  <div class="row"><button id="bTrkList" style="flex:1">Liste holen</button><button id="bSrcRec" class="g" style="flex:1" hidden>Handy-Aufnahme zeigen</button></div>
+  <div id="trkList"></div><small id="trkInfo"></small>
+ </div>
  <div class="card"><b>Auswertung</b> <small id="eSrc">-</small>
   <div id="emap"></div>
   <div class="band" id="eBand"></div><div class="bandl"><span id="eLo">0 m</span><span>Höhe über Start</span><span id="eHi">-</span></div>
@@ -276,7 +283,7 @@ function heightBaro(o,b){
 function nm(x){ return (x&&x!=='-')?x:''; }
 function parse(p){
   const g=i=>p[i];
-  const o={role:g(12), T:num(g(2)),H:num(g(3)),P:num(g(4)),fix:g(5)==='1',sats:+g(6),lat:num(g(7)),lon:num(g(8)),alt:num(g(9)),bat:num(g(10)),usb:g(11)==='1',kmh:num(g(21)),led:num(g(39)),name:nm(g(40))};
+  const o={role:g(12), T:num(g(2)),H:num(g(3)),P:num(g(4)),fix:g(5)==='1',sats:+g(6),lat:num(g(7)),lon:num(g(8)),alt:num(g(9)),bat:num(g(10)),usb:g(11)==='1',kmh:num(g(21)),led:num(g(39)),name:nm(g(40)),trk:parseInt(g(42))||0};
   o.Td=dew(o.T,o.H);
   const pr={role:g(18),lat:num(g(26)),lon:num(g(27)),alt:num(g(33)),T:num(g(34)),H:num(g(35)),P:num(g(36)),bat:num(g(37)),sats:num(g(38)),fix:!isNaN(num(g(26)))};
   pr.name=nm(g(41)); pr.Td=dew(pr.T,pr.H);
@@ -324,10 +331,16 @@ function baseAvgAdd(lat,lon){
 function onLine(line){
   const p=line.trim().split(',');
   if(p[0]==='F'&&p.length>=8){onForeign(p);return}
+  if(p[0]==='TL'&&p.length>=4){devTracks.push({no:+p[1],bytes:+p[2],live:p[3]==='1'});return}
+  if(p[0]==='TE'){renderTracks();return}
+  if(p[0]==='G'&&p.length>=4){dlLines.push(p.slice(2).join(','));if(dlLines.length%50===0)$('trkInfo').textContent='Lade Fahrt '+dlNo+': '+dlLines.length+' Zeilen …';return}
+  if(p[0]==='GE'){ if(+p[2]<0){$('trkInfo').textContent='Fahrt '+p[1]+' nicht gefunden.';return} trkRaw[+p[1]]=dlLines.join('\n')+'\n'; trkDone(+p[1],dlThen); return}
+  if(p[0]==='TX'){ if(p[2]==='1'){ delete trkRaw[+p[1]]; devTracks=devTracks.filter(t=>t.no!==+p[1]); renderTracks(); $('trkInfo').textContent='Fahrt '+p[1]+' gelöscht.'; } else $('trkInfo').textContent='Fahrt '+p[1]+' konnte nicht gelöscht werden (läuft noch?).'; return}
   if(p[0]==='N'&&p.length>=4){onMsgIn(p);return}
   if(p[0]==='A'&&p.length===3){onMsgAck(p);return}
   if(p[0]!=='D'||p.length<19) return;
   const d=parse(p); lastD=d; roleChange(d.own.role);
+  $('trkLive').textContent=d.own.trk?'· Gerät zeichnet gerade Fahrt '+d.own.trk+' auf':'· Gerät zeichnet nicht auf (kein GPS-Fix seit dem Einschalten)';
   const now=devTime(d.ms);
   const newPeer=d.peerOk&&d.peerSeq!==lastPeerSeq; if(d.peerOk) lastPeerSeq=d.peerSeq;
   // GPS-Filter: own/peer enthalten ab hier nur gute Positionen (letzte gute, falls der aktuelle Punkt verworfen wurde); die Rohwerte bleiben in d.own/d.peer
@@ -441,6 +454,7 @@ function showMap(d){
     $('lpRssi').textContent=f(d.rssi,0,'dBm'); $('lpSnr').textContent=f(d.snr,1,'dB'); $('lpPk').textContent=d.tx+' / '+d.rx;
     $('lpBat').textContent=(orbit&&!isNaN(orbit.bat))?(orbit.bat/1000).toFixed(2).replace('.',',')+' V':'-';
     $('lpGps').textContent=gpsTxt(orbit,orbit===own)+' / '+gpsTxt(base,base===own)+(BA.n>=10?' (Ø '+BA.n+' Pkt.)':'');
+    $('lpTrk').textContent=(d.own&&d.own.trk)?'Fahrt '+d.own.trk:'aus';
     $('lpConn').textContent=conn?'Trennen':'Verbinden'; $('lpRec').textContent=rec?'Aufnahme stoppen':'Aufnahme starten';
   }
   // Info-Kasten des Orbits
@@ -528,8 +542,8 @@ function initEval(){
 function fmtDur(ms){ const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60); return h?h+':'+String(m).padStart(2,'0')+' h':m+' min '+String(s%60).padStart(2,'0')+' s'; }
 function drawEval(){
   initEval();
-  const src=recTrO.length>1?recTrO:trO; eP=src.filter(q=>!isNaN(q.lat)&&!isNaN(q.lon));
-  $('eSrc').textContent=recTrO.length>1?'· Aufnahme':'· Spur seit Seitenstart';
+  const useDev=evalSrc==='dev'&&devTrk, src=useDev?devTrk.pts:(recTrO.length>1?recTrO:trO); eP=src.filter(q=>!isNaN(q.lat)&&!isNaN(q.lon));
+  $('eSrc').textContent=useDev?'· Gerät, Fahrt '+devTrk.no:(recTrO.length>1?'· Aufnahme am Handy':'· Spur seit Seitenstart');
   const ok=eP.length>1, withEle=eP.filter(q=>!isNaN(q.ele)); 
   if(!ok){ ['eDur','eDist','eMax','eSink'].forEach(i=>$(i).textContent='-'); $('eHi').textContent='-'; if(emap&&eLayer) eLayer.clearLayers(); drawEvalChart(); return; }
   const e0=withEle.length?withEle[0].ele:0; eMin=withEle.length?Math.min(...withEle.map(q=>q.ele))-e0:0; eMax=withEle.length?Math.max(...withEle.map(q=>q.ele))-e0:1; if(eMax-eMin<5) eMax=eMin+5;
@@ -580,6 +594,42 @@ function chartPick(ev){   // Tippen/Wischen im Diagramm waehlt den naechsten Pun
   const t0=v[0][0].t,t1=v[v.length-1][0].t, t=t0+(px-L0)/(W-L0-R)*(t1-t0); let bi=v[0][1],bd=1e18; v.forEach(a=>{ const d=Math.abs(a[0].t-t); if(d<bd){bd=d;bi=a[1]} }); setCursor(bi);
 }
 { const c=$('cvE'); c.addEventListener('pointerdown',e=>{ c.setPointerCapture(e.pointerId); chartPick(e); }); c.addEventListener('pointermove',e=>{ if(e.buttons) chartPick(e); }); }
+
+
+// ---------- Aufzeichnungen im Geraet (Firmware v12) ----------
+let evalSrc='rec';              // 'rec' = Aufnahme auf dem Handy, 'dev' = Track aus dem Geraet
+let devTracks=[], devTrk=null, dlLines=[], dlNo=0, dlThen='show', trkRaw={};
+async function devCmd(t){ if(!rxChar){ $('trkInfo').textContent='Erst mit dem Gerät verbinden.'; return false; } try{ await rxChar.writeValueWithoutResponse(new TextEncoder().encode(t+'\n')); return true; }catch(e){ $('trkInfo').textContent='Senden nicht möglich: '+e.message; return false; } }
+function kb(b){ return b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB'; }
+function renderTracks(){
+  const L=$('trkList'); L.innerHTML='';
+  if(!devTracks.length){ $('trkInfo').textContent='Keine Tracks im Gerät (es zeichnet erst ab dem ersten GPS-Fix auf).'; return; }
+  $('trkInfo').textContent=devTracks.length+' Track(s) im Gerät.';
+  devTracks.sort((a,b)=>b.no-a.no).forEach(t=>{
+    const d=document.createElement('div'); d.className='row'; d.style.alignItems='center';
+    d.innerHTML='<span style="flex:1">Fahrt '+t.no+' · '+kb(t.bytes)+(t.live?' · läuft':'')+'</span><button data-a="show">Anzeigen</button><button class="g" data-a="csv">CSV</button><button class="g" data-a="del"'+(t.live?' disabled':'')+'>Löschen</button>';
+    d.querySelectorAll('button').forEach(b=>b.onclick=()=>trkAction(t,b.dataset.a));
+    L.appendChild(d);
+  });
+}
+function trkAction(t,a){
+  if(a==='del'){ if(confirm('Fahrt '+t.no+' im Gerät löschen? Das lässt sich nicht rückgängig machen.')) devCmd('TD'+t.no); return; }
+  if(trkRaw[t.no]&&!t.live){ trkDone(t.no,a); return; }          // schon geladen (laufende Tracks immer neu holen)
+  dlNo=t.no; dlThen=a; dlLines=[]; $('trkInfo').textContent='Lade Fahrt '+t.no+' …'; devCmd('TG'+t.no);
+}
+function trkDone(no,a){
+  const raw=trkRaw[no]; if(a==='csv'){ save('botwins_geraet_fahrt'+no+'.csv','text/csv',raw); $('trkInfo').textContent='Fahrt '+no+' gespeichert.'; return; }
+  const lines=raw.split('\n'); let t0=Date.now(); const m=/Start (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/.exec(lines[0]||'');
+  if(m) t0=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]);
+  const pts=[]; const nn=x=>x===''||x===undefined?NaN:parseFloat(x);
+  lines.forEach(l=>{ if(!l||l[0]==='#'||l[0]==='s') return; const c=l.split(','); const la=nn(c[1]),lo=nn(c[2]); if(isNaN(la)||isNaN(lo)) return;
+    pts.push({t:t0+(+c[0])*1000,lat:la,lon:lo,ele:nn(c[3]),kmh:nn(c[4]),T:nn(c[5]),H:nn(c[6]),P:nn(c[7]),bat:nn(c[8])}); });
+  devTrk={no,pts,start:m?m[0].replace('Start ','')+' UTC':''}; evalSrc='dev'; $('bSrcRec').hidden=false;
+  $('trkInfo').textContent='Fahrt '+no+': '+pts.length+' Punkte'+(devTrk.start?', Start '+devTrk.start:'')+'.';
+  drawEval();
+}
+$('bTrkList').onclick=()=>{ devTracks=[]; $('trkInfo').textContent='Hole Liste …'; devCmd('TL'); };
+$('bSrcRec').onclick=()=>{ evalSrc='rec'; $('bSrcRec').hidden=true; drawEval(); };
 
 // ---------- Profil ----------
 function regress(a){ // Steigung T über Höhe, K pro 100 m
