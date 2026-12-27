@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 18:30
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 19:15
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v16 2026-12-27 19:15 Tracker Firmware Update per Bluetooth: Datei (.bin) waehlen, Pruefsumme, 3 s halten zum Starten, Fortschritt, Abbruch, Fehlertexte (Firmware v14 noetig)
  v15 2026-12-27 18:10 Einstellungen: Versionen (Feld-App, Android-App, Firmware der Tracker aus der Datenzeile Feld 30, benoetigte Firmware), Pruefen auf neue Version (version.json auf GitHub: im WLAN von selbst, mobil auf Knopfdruck), Laden der neuen APK und der Firmware-Datei, Knopf "Drahtlos aktualisieren" nur vorbereitet
  v14 2026-12-27 17:40 Neue Bedienung: feste Tab-Leiste unten auf allen Seiten (Uebersicht, Karte, Profil, Fahrt, Chat, Einstellungen); drei Status-Punkte in der Kopfzeile, die ausfuehrliche Verbindungsuebersicht steht nur noch auf der Uebersicht;
      Seite Test ersetzt durch Einstellungen (Boden neu mit 3 s Halten, Geraetename, LED, Daten und Karte, Werkzeuge, App-Version); Karte randlos mit einklappbarem Vertikalprofil (Temperatur, Taupunkt, verblassende Windpfeile aus der Drift) und verkleinerbarem Dashboard (Heading mit Kompassband);
@@ -333,15 +334,23 @@ body.mapmode .hd,body.mapmode #msg{display:none}
   <div id="verMsg" style="font-size:13px;color:var(--mu)">Noch nicht geprüft.</div>
   <div class="row" id="rowVerGet" hidden><button id="bVerGet" style="flex:1;background:#ff9f1c;color:#1a1000;font-weight:700">Neue Android-App laden</button></div>
   <div style="border-top:1px solid var(--line);margin:10px 0 6px"></div>
-  <b style="font-size:13px;color:var(--mu)">Tracker · benötigt: Firmware <span id="fwReq">v13</span></b>
+  <b style="font-size:13px;color:var(--mu)">Tracker · benötigt: Firmware <span id="fwReq">v14</span></b>
   <table id="fwTab" style="margin-top:4px"></table>
   <small id="fwHint" style="display:block;margin-top:4px">Nur das verbundene Gerät meldet seine Version. Mit dem anderen Gerät verbinden, um es zu prüfen; die App merkt sich beide.</small></div>
  <div class="card"><b>Tracker Firmware Update</b>
   <div id="fwMsg" style="font-size:13px;margin:6px 0">-</div>
   <div class="row" id="rowFwGet" hidden><button id="bFwGet" style="flex:1;background:#ff9f1c;color:#1a1000;font-weight:700">Firmware laden (Datei)</button></div>
   <small id="fwHow" hidden style="display:block;margin-bottom:6px">Danach am PC in der Arduino IDE öffnen (Ordner mit gleichem Namen wie die Datei) und auf das Gerät aufspielen.</small>
-  <button class="g" id="bFwOta" style="width:100%" disabled>Drahtlos aktualisieren (vorbereitet)</button>
-  <small>Noch nicht aktiv: braucht eine neue Flash-Aufteilung und eine Update-Funktion in der Firmware.</small></div>
+  <!-- Update per Bluetooth: Datei waehlen, dann 3 s halten -->
+  <div style="border-top:1px solid var(--line);margin:10px 0 8px"></div>
+  <b style="font-size:13px;color:var(--mu)">Update per Bluetooth (ab Firmware v14)</b>
+  <input type="file" id="otaFile" accept=".bin,application/octet-stream" style="width:100%;margin:6px 0">
+  <div id="otaInfo" style="font-size:13px;color:var(--mu)">Datei wählen: die <b>.ino.bin</b> aus der Arduino IDE (Sketch → Kompilierte Binärdatei exportieren), nicht die .merged.bin.</div>
+  <div id="otaBar" hidden style="height:14px;background:#0b1118;border:1px solid var(--line);border-radius:8px;margin:8px 0;overflow:hidden"><div id="otaFill" style="height:100%;width:0;background:#2e9bff"></div></div>
+  <div id="otaMsg" style="font-size:13px;margin:4px 0"></div>
+  <button id="bFwOta" class="hold" style="width:100%;padding:14px" disabled><span>Update starten – 3 s gedrückt halten</span></button>
+  <button class="g" id="bFwCancel" style="width:100%;margin-top:6px" hidden>Update abbrechen</button>
+  <small>Handy nah am Tracker lassen, App geöffnet lassen. Bei Abbruch oder Verbindungsverlust bleibt die alte Firmware aktiv. Der Tracker nimmt das Update nicht an, wenn er sich bewegt (über 3 km/h) oder der Akku schwach ist.</small></div>
 </div>
 
 <small id="hint"></small>
@@ -369,7 +378,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // unit = Einheit der Windpfeile, prof/dash = Zustand der Fenster auf der Karte, tau = Taupunkt im Profil zeigen
 const cfg=Object.assign({mob:false,pre:true,fadeH:4,unit:'km/h',prof:'open',dash:'full',tau:true},(()=>{ try{ return JSON.parse(localStorage.getItem('botwins_cfg')||'{}') }catch(e){ return {} } })());
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v15', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v16', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -454,10 +463,11 @@ function onLine(line){
   if(p[0]==='G'&&p.length>=4){dlLines.push(p.slice(2).join(','));if(dlLines.length%50===0)$('trkInfo').textContent='Lade Fahrt '+dlNo+': '+dlLines.length+' Zeilen …';return}
   if(p[0]==='GE'){ if(+p[2]<0){$('trkInfo').textContent='Fahrt '+p[1]+' nicht gefunden.';return} trkRaw[+p[1]]=dlLines.join('\n')+'\n'; trkDone(+p[1],dlThen); return}
   if(p[0]==='TX'){ if(p[2]==='1'){ delete trkRaw[+p[1]]; devTracks=devTracks.filter(t=>t.no!==+p[1]); renderTracks(); $('trkInfo').textContent='Fahrt '+p[1]+' gelöscht.'; } else $('trkInfo').textContent='Fahrt '+p[1]+' konnte nicht gelöscht werden (läuft noch?).'; return}
+  if(p[0]==='OR'||p[0]==='OA'||p[0]==='OE'){otaLine(p);return}
   if(p[0]==='N'&&p.length>=4){onMsgIn(p);return}
   if(p[0]==='A'&&p.length===3){onMsgAck(p);return}
   if(p[0]!=='D'||p.length<19) return;
-  const d=parse(p); lastD=d; roleChange(d.own.role); noteFw(d.own);
+  const d=parse(p); lastD=d; roleChange(d.own.role); noteFw(d.own); otaUi();
   $('trkLive').textContent=d.own.trk?'· Gerät zeichnet gerade Fahrt '+d.own.trk+' auf':'· Gerät zeichnet nicht auf (kein GPS-Fix seit dem Einschalten)';
   const now=devTime(d.ms);
   const newPeer=d.peerOk&&d.peerSeq!==lastPeerSeq; if(d.peerOk) lastPeerSeq=d.peerSeq;
@@ -1295,8 +1305,8 @@ wxRefresh(); applyPanels();
 // REQ_FW = Firmware, die diese App mindestens braucht (version.json kann den Wert ueberschreiben).
 // FW_NEU = was ab welcher Firmware-Version dazukam (fuer den Hinweis bei zu alter Firmware).
 const VER_URL='https://raw.githubusercontent.com/DerFink/Bo-Twins/main/version.json';
-let REQ_FW='v13', VJ=null; try{ VJ=JSON.parse(localStorage.getItem('botwins_ver')||'null') }catch(e){}
-const FW_NEU={11:'Gerätename',12:'Aufzeichnung ohne Handy (Tracks im Gerät)',13:'Landungsmarke im Track'};
+let REQ_FW='v14', VJ=null; try{ VJ=JSON.parse(localStorage.getItem('botwins_ver')||'null') }catch(e){}
+const FW_NEU={11:'Gerätename',12:'Aufzeichnung ohne Handy (Tracks im Gerät)',13:'Landungsmarke im Track',14:'Firmware-Update per Bluetooth'};
 let fwSeen={}; try{ fwSeen=JSON.parse(localStorage.getItem('botwins_fw')||'{}') }catch(e){}   // zuletzt gesehene Firmware je Rolle: {O:{name,fw,t},B:{...}}
 const fwNum=v=>{ const m=/^v(\d+)([a-z]?)/i.exec(v||''); return m?(+m[1])*10+(m[2]?m[2].toLowerCase().charCodeAt(0)-96:0):NaN; };   // v13 -> 130, v10b -> 102
 const verCmp=(a,b)=>{ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<3;i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d; } return 0; };
@@ -1353,6 +1363,97 @@ $('bVerGet').onclick=()=>{ if(VJ&&VJ.app) window.open(VJ.app.apk,'_blank'); };  
 $('bFwGet').onclick=()=>{ if(VJ&&VJ.firmware) window.open(VJ.firmware.datei,'_blank'); };
 $('verTxt').textContent=APP_VER+' · '+(ANDROID_V.startsWith('__')?'Browser-Version':'Android-App '+ANDROID_V);
 showVer();
+
+// ======================================================================
+// v16: Tracker Firmware Update per Bluetooth
+// Protokoll (siehe Firmware v14): OB<Groesse>,<CRC32 hex> -> OR,0,<MTU> -> rohe Bytes -> OA,<empfangen> alle 4096 Bytes -> OE,0 (Erfolg)
+// ======================================================================
+// Fehlertexte zu den Codes aus der Firmware (OR = Ablehnung vor dem Start, OE = Fehler waehrend oder nach der Uebertragung)
+const OTA_ERR={
+  1:'Es läuft schon ein Update.',2:'Kein Platz für das Update: Der Tracker hat keinen zweiten Programmplatz (Partitionsschema „8M with spiffs“ und Flash Size 8MB einstellen, einmal per USB aufspielen) oder die Datei ist zu groß.',
+  3:'Der Tracker bewegt sich (über 3 km/h). Update nur im Stand.',4:'Akku des Trackers zu schwach (unter 3,6 V) und kein USB. Bitte laden.',5:'Dateigröße ungültig.',
+  11:'Prüfsumme stimmt nicht: Datei beschädigt oder falsch übertragen. Die alte Firmware läuft weiter.',12:'Schreibfehler im Tracker. Die alte Firmware läuft weiter.',
+  13:'Die Datei ist kein gültiges Programm für diesen Tracker (richtige Datei: .ino.bin). Die alte Firmware läuft weiter.',14:'Abgebrochen. Die alte Firmware läuft weiter.',
+  15:'Zeitüberschreitung: Der Tracker bekam 20 s keine Daten. Die alte Firmware läuft weiter.',16:'Verbindung weg. Die alte Firmware läuft weiter.'};
+let otaFile=null;     // gewaehlte Datei: {name,buf,size,crc}
+let ota=null;         // laufendes Update: {size,crc,sent,acked,mtu,t0,lastRx,pumping,state}
+// CRC32 wie zlib (gleiche Pruefsumme rechnet die Firmware nach)
+function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++){ c^=u8[i]; for(let k=0;k<8;k++) c=(c>>>1)^(0xEDB88320&-(c&1)); } return (c^0xFFFFFFFF)>>>0; }
+// Knoepfe und Anzeige passend zum Zustand (verbunden? Firmware neu genug? Datei gewaehlt? Update laeuft?)
+function otaUi(){
+  const fwOwn=lastD&&lastD.own&&lastD.own.fw, v=fwNum(fwOwn), capable=v>=140;
+  const ready=!!otaFile&&!!rxChar&&capable&&!ota;
+  $('bFwOta').disabled=!ready; $('bFwCancel').hidden=!ota; $('otaFile').disabled=!!ota;
+  if(!ota){
+    let t='';
+    if(!rxChar) t='Erst mit dem Tracker verbinden, der aktualisiert werden soll.';
+    else if(!capable) t='Dieser Tracker hat Firmware '+(fwOwn||'?')+'. Das Update per App geht erst ab v14; dieses eine Mal per USB aufspielen.';
+    else if(!otaFile) t='Datei wählen (.ino.bin).';
+    else t='Bereit: '+otaFile.name+' ('+Math.round(otaFile.size/1024)+' kB) → '+(lastD.own.name?'„'+lastD.own.name+'“ ':'')+(lastD.own.role==='B'?'Base':'Orbit')+' (jetzt '+fwOwn+').';
+    if(!$('otaMsg').dataset.keep) $('otaMsg').textContent=t;
+  }
+}
+// Datei gewaehlt: pruefen (keine merged-Datei, Groesse, ESP32-Kennbyte 0xE9) und Pruefsumme rechnen
+$('otaFile').onchange=async e=>{
+  const f=e.target.files[0]; otaFile=null; $('otaMsg').dataset.keep='';
+  if(!f){ otaUi(); return; }
+  const buf=new Uint8Array(await f.arrayBuffer());
+  if(/merged/i.test(f.name)){ $('otaInfo').innerHTML='<span style="color:var(--bad)">Das ist die „merged“-Datei für USB. Für das Update bitte die <b>.ino.bin</b> nehmen.</span>'; otaUi(); return; }
+  if(buf.length<100000||buf.length>3200000||buf[0]!==0xE9){ $('otaInfo').innerHTML='<span style="color:var(--bad)">Das sieht nicht wie ein Programm für den ESP32 aus (Größe '+buf.length+' Bytes, erstes Byte 0x'+(buf[0]||0).toString(16)+'; erwartet 0xE9).</span>'; otaUi(); return; }
+  otaFile={name:f.name,buf,size:buf.length,crc:crc32(buf)};
+  $('otaInfo').innerHTML='Datei <b>'+esc(f.name)+'</b>, '+buf.length+' Bytes, Prüfsumme '+otaFile.crc.toString(16).padStart(8,'0');
+  otaUi();
+};
+function otaMsg(t,bad){ $('otaMsg').dataset.keep='1'; $('otaMsg').innerHTML=bad?'<span style="color:var(--bad)">'+esc(t)+'</span>':esc(t); }
+// Fortschrittsbalken und Restzeit
+function otaProg(){
+  if(!ota) return; const p=Math.min(1,ota.acked/ota.size); $('otaBar').hidden=false; $('otaFill').style.width=(p*100).toFixed(1)+'%';
+  const dt=(Date.now()-ota.t0)/1000, rate=ota.acked/Math.max(dt,1), left=rate>0?(ota.size-ota.acked)/rate:0;
+  otaMsg('Update läuft: '+(p*100).toFixed(0)+' % ('+Math.round(ota.acked/1024)+' von '+Math.round(ota.size/1024)+' kB)'+(dt>8?', noch etwa '+Math.ceil(left/60)+' min':'')+'. App offen lassen, nah am Tracker bleiben.');
+}
+// Ende (Erfolg oder Fehler): Zustand zuruecksetzen und Ergebnis anzeigen
+function otaEnd(ok,text){
+  const was=ota; ota=null; $('bFwOta').style.setProperty('--p',0);
+  $('otaBar').hidden=!ok; if(ok) $('otaFill').style.width='100%';
+  otaMsg(text,!ok); otaUi(); if(was&&!ok) $('msg').textContent=text;
+}
+// Start (nach 3 s Halten): erst beim Tracker anfragen, die Daten folgen nach seiner Zusage (OR,0)
+async function otaStart(){
+  if(!otaFile||!rxChar||ota) return;
+  ota={size:otaFile.size,crc:otaFile.crc,sent:0,acked:0,mtu:23,t0:Date.now(),lastRx:Date.now(),pumping:false,state:'begin'};
+  $('otaFill').style.width='0'; $('otaBar').hidden=false; otaMsg('Frage den Tracker …'); otaUi();
+  try{ await devCmd('OB'+ota.size+','+ota.crc.toString(16)); }catch(e){ otaEnd(false,'Senden nicht möglich: '+e.message); }
+}
+// Daten senden: immer nur bis zu 8 kB ohne Quittung vorausschicken (der Tracker puffert 16 kB)
+async function otaPump(){
+  if(!ota||ota.state!=='run'||ota.pumping) return; ota.pumping=true;
+  try{
+    const n=Math.max(20,Math.min(ota.mtu-3,244));
+    while(ota&&ota.state==='run'&&ota.sent<ota.size&&ota.sent-ota.acked<8192){
+      const end=Math.min(ota.sent+n,ota.size);
+      await rxChar.writeValueWithoutResponse(otaFile.buf.slice(ota.sent,end)); if(!ota) return; ota.sent=end;
+    }
+  }catch(e){ if(ota){ try{ await devCmd('OX'); }catch(_){} otaEnd(false,'Übertragung gestört: '+e.message+'. Die alte Firmware läuft weiter.'); } return; }
+  if(ota) ota.pumping=false;
+}
+// Antworten des Trackers: OR (Zusage oder Ablehnung), OA (Fortschritt), OE (Ende)
+function otaLine(p){
+  if(!ota) return; ota.lastRx=Date.now();
+  if(p[0]==='OR'){
+    if(p[1]==='0'){ ota.mtu=+p[2]||23; ota.state='run'; ota.t0=Date.now(); if(ota.mtu<100) otaMsg('Achtung: kleine Paketgröße ('+ota.mtu+'), das Update dauert lange.'); otaPump(); }
+    else otaEnd(false,OTA_ERR[+p[1]]||('Tracker lehnt ab (Code '+p[1]+').'));
+  } else if(p[0]==='OA'){ ota.acked=+p[1]; otaProg(); otaPump(); }
+  else if(p[0]==='OE'){
+    if(p[1]==='0') otaEnd(true,'✓ Fertig. Der Tracker startet neu. Bitte in etwa 10 s neu verbinden; die Firmware-Version erscheint dann oben unter „Versionen“.');
+    else otaEnd(false,OTA_ERR[+p[1]]||('Fehler im Tracker (Code '+p[1]+').'));
+  }
+}
+holdBtn($('bFwOta'),3000,()=>{ if(!$('bFwOta').disabled) otaStart(); });
+$('bFwCancel').onclick=async()=>{ if(!ota) return; try{ await devCmd('OX'); }catch(e){} otaEnd(false,'Abgebrochen. Die alte Firmware läuft weiter.'); };
+// Wachhund: 25 s keine Antwort vom Tracker -> Update als gescheitert melden
+setInterval(()=>{ if(ota&&Date.now()-ota.lastRx>25000){ otaEnd(false,'Keine Antwort vom Tracker (25 s). Die alte Firmware läuft weiter.'); } },2000);
+otaUi();
+
 // einmal je 6 Stunden von selbst pruefen (WLAN, oder mobil wenn erlaubt)
 if(!VJ||Date.now()-(VJ.geprueft||0)>6*3600e3) setTimeout(()=>checkVer(false),4000);
 
