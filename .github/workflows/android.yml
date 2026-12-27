@@ -85,3 +85,16 @@ jobs:
           gh release view android-neueste >/dev/null 2>&1 || gh release create android-neueste --title "Bo Twins Android (neueste Version)" --notes "Wird bei jeder Änderung automatisch neu gebaut. BoTwins.apk herunterladen und installieren."
           gh release upload android-neueste BoTwins.apk "BoTwins_v$VER.apk" --clobber
           for f in native/fw/*.ino.bin; do [ -f "$f" ] && gh release upload android-neueste "$f" --clobber; done || true
+      - name: version.json nachfuehren (erst jetzt, wo die APK fertig ist, damit die App keine Version meldet, die es noch nicht gibt)
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git pull -q --rebase origin main || true
+          python3 - <<'PY'
+          import json,re
+          j=json.load(open('version.json',encoding='utf8'))
+          j['app']['android']=json.load(open('native/package.json'))['version']
+          j['app']['feld']=re.search(r"APP_VER='Feld-App (v\d+)'",open('feld/index.html',encoding='utf8').read()).group(1)
+          json.dump(j,open('version.json','w',encoding='utf8'),ensure_ascii=False,indent=2)
+          PY
+          git add version.json
+          git diff --cached --quiet || { git commit -q -m "version.json: neue App-Version (automatisch)"; git push -q origin HEAD:main; }
