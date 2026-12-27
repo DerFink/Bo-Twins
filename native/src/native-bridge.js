@@ -1,13 +1,20 @@
 // Bo Twins Android-Huelle: macht "navigator.bluetooth" (Web Bluetooth) mit dem nativen Bluetooth-Plugin nutzbar,
 // haelt die App im Hintergrund am Leben (Vordergrunddienst), faengt die Zurueck-Taste ab und bietet ein sauberes Beenden.
 // Autor: Claude im Auftrag von Erich
-// Verlauf: 0.1 2026-12-16 10:00 erste Fassung (Bluetooth-Nachbau, Vordergrunddienst, Zurueck-Taste, Beenden) | 0.2 2026-12-16 22:00 Kopfzeile mit Verlauf | 0.3.2 2026-12-17 21:30 Bluetooth-Pruefung mit Einschalte-Dialog und Fehlermeldung | 0.3.1 2026-12-17 21:10 Geraetesuche nach Namen, dann nach Dienstkennung, dann ohne Filter (mit Firmware v10b fand die Suche nach Dienstkennung nichts)
-import { Capacitor } from '@capacitor/core';
+// Verlauf: 0.1 2026-12-16 10:00 erste Fassung (Bluetooth-Nachbau, Vordergrunddienst, Zurueck-Taste, Beenden) | 0.2 2026-12-16 22:00 Kopfzeile mit Verlauf | 0.3.2 2026-12-17 21:30 Bluetooth-Pruefung mit Einschalte-Dialog | 0.4.13 2026-12-27 22:10 BoNativeHttpGet (Abruf ohne CORS-Sperre) und Fehlermeldung | 0.3.1 2026-12-17 21:10 Geraetesuche nach Namen, dann nach Dienstkennung, dann ohne Filter (mit Firmware v10b fand die Suche nach Dienstkennung nichts)
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { ForegroundService } from '@capawesome-team/capacitor-android-foreground-service';
 
 if (Capacitor.isNativePlatform()) {
+  // Abruf ueber die native HTTP-Schicht: umgeht die CORS-Sperre der Webansicht (adsb.lol und adsb.fi erlauben Abrufe aus der App-Webansicht nicht).
+  // Von der Feld-App fuer ADS-B und OGN genutzt (window.BoNativeHttpGet(url) -> Text).
+  window.BoNativeHttpGet = async (url) => {
+    const r = await CapacitorHttp.get({ url, responseType: 'text', connectTimeout: 8000, readTimeout: 8000 });
+    if (r.status >= 400) throw new Error('HTTP ' + r.status);
+    return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
+  };
   const log = (...a) => { try { console.log('[native]', ...a); } catch (e) {} };
   let bleReady = null;
   const ensureBle = () => bleReady || (bleReady = BleClient.initialize({ androidNeverForLocation: true }));

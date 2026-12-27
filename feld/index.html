@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 22:40
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 22:20
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v22 2026-12-27 22:20 Verkehr: Abruf in der Android-App ueber die native HTTP-Schicht (ADS-B scheiterte an der CORS-Sperre), stabile Kennung bei OGN (Auswahl und Spur bleiben), Infofenster bleibt 60 s nach dem Verschwinden des Ziels
  v21 2026-12-27 22:40 Karte: Knopf Gelaende (OpenTopoMap statt Grundkarte) ganz links, dann ICAO, ADS-B, OGN; Radar-Knopf entfernt (Radarbild bleibt nur als automatischer Ersatz, wenn die Karte nicht laeuft)
  v20 2026-12-27 22:10 Verkehr: Antippen eines Ziels zeigt Infofenster und die mitgeschriebene Spur (ADS-B und OGN), Statuszeile mit Anzahl oder Fehler, Ausgangspunkt Orbit, sonst Handy-GPS; Wetter und Verkehr laufen auch nur mit Handy-GPS (Position vom Handy)
  v19 2026-12-27 21:40 Firmware-Update: eingebaute Firmware (von GitHub kompiliert, in der Android-App enthalten) mit einem Knopf waehlbar, Dateiauswahl bleibt als Alternative
@@ -416,7 +417,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // unit = Einheit der Windpfeile, prof/dash = Zustand der Fenster auf der Karte, tau = Taupunkt im Profil zeigen
 const cfg=Object.assign({terr:false,icao:false,mob:false,pre:true,fadeH:4,unit:'km/h',prof:'open',dash:'full',tau:true},(()=>{ try{ return JSON.parse(localStorage.getItem('botwins_cfg')||'{}') }catch(e){ return {} } })());
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v21', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v22', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -1545,6 +1546,7 @@ const trfSave=()=>{ try{ localStorage.setItem('botwins_trfb',JSON.stringify(trfB
 const FT=0.3048, KT=1.852;
 // ---- Abruf ----
 async function trfGet(url,kind){   // holt Text, zaehlt die Bytes (entpackt gezaehlt: obere Grenze der echten Datenmenge)
+  if(window.BoNativeHttpGet){ const t=await window.BoNativeHttpGet(url); trfBytes[kind]+=t.length+600; return t; }   // Android-App: native Abfrage, keine CORS-Sperre
   const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),8000);
   try{ const r=await fetch(url,{signal:ctl.signal,cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); const t=await r.text(); trfBytes[kind]+=t.length+600; return t; }
   finally{ clearTimeout(to); }
@@ -1570,7 +1572,7 @@ function trfOgnParse(txt){   // live.glidernet.org lxml.php: <m a="lat,lon,Name,
   doc.querySelectorAll('m').forEach(m=>{
     const a=m.getAttribute('a'); if(!a) return; const p=a.split(','); const lat=parseFloat(p[0]), lon=parseFloat(p[1]); if(isNaN(lat)||isNaN(lon)) return;
     const num=i=>{ const v=parseFloat(p[i]); return isNaN(v)?NaN:v; };
-    out.push({k:'ogn',id:p.slice(2).join('|').toLowerCase(),name:(p[2]||'?').trim(),lat,lon,altM:num(4),kmh:num(8),track:num(7),raw:p});
+    const nm=(p[2]||'').trim(); out.push({k:'ogn',id:p.slice(2).join('|').toLowerCase(),key:(nm&&nm!=='?')?nm.toLowerCase():String(p[p.length-1]||p[2]||lat+','+lon).toLowerCase(),name:nm||'?',lat,lon,altM:num(4),kmh:num(8),track:num(7),raw:p});
   });
   return out;
 }
@@ -1606,7 +1608,7 @@ function trfIcon(t,conf){
   return L.divIcon({className:'',iconSize:[0,0],html:'<div class="trf'+(conf?' conf':'')+'"><svg width="20" height="20" viewBox="-10 -10 20 20" style="transform:rotate('+rot+'deg)"><polygon points="0,-9 6,7 0,4 -6,7" fill="'+col+'" stroke="#fff" stroke-width="1.5"/></svg><span style="color:'+col+'">'+lab+'</span></div>'});
 }
 function trfRecord(t,c,a){   // Annaeherung festhalten (hoechstens alle 30 s je Ziel)
-  const key=t.k+':'+t.id, now=Date.now(); if(trf.confAt[key]&&now-trf.confAt[key]<30000) return; trf.confAt[key]=now;
+  const key=trfKey(t), now=Date.now(); if(trf.confAt[key]&&now-trf.confAt[key]<30000) return; trf.confAt[key]=now;
   trfEv.push({t:now,k:t.k,id:t.id,name:t.name,lat:t.lat,lon:t.lon,altM:isNaN(t.altM)?null:Math.round(t.altM),kmh:isNaN(t.kmh)?null:Math.round(t.kmh),track:isNaN(t.track)?null:Math.round(t.track),
     dist:Math.round(a.d),dAlt:isNaN(a.dAlt)?null:Math.round(a.dAlt),cpa:Math.round(a.cpa),oLat:c.lat,oLon:c.lon,oAlt:isNaN(c.alt)?null:Math.round(c.alt)});
   trfSave(); trfRenderEv(); try{ if(navigator.vibrate) navigator.vibrate([60,40,60]); }catch(e){}
@@ -1614,7 +1616,7 @@ function trfRecord(t,c,a){   // Annaeherung festhalten (hoechstens alle 30 s je 
 // ---- Ablauf ----
 // Spuren (mitgeschriebene Positionen) und Auswahl: Antippen eines Ziels zeigt Infofenster und Spur
 trf.trails={}; trf.cur={}; trf.sel=null; trf.selLayer=null; trf.fit=false;
-function trfKey(t){ return t.k+':'+t.id; }
+function trfKey(t){ return t.k+':'+(t.key||t.id); }   // stabile Kennung: ADS-B Hex, OGN Name (die Rohdaten aendern sich bei jedem Abruf)
 function trfTrail(t,now){   // Position anhaengen (nur wenn neu), hoechstens 300 Punkte je Ziel
   const k=trfKey(t), a=trf.trails[k]||(trf.trails[k]={pts:[],seen:0}); a.seen=now;
   const l=a.pts[a.pts.length-1]; if(!l||l[0]!==t.lat||l[1]!==t.lon){ a.pts.push([t.lat,t.lon]); if(a.pts.length>300) a.pts.shift(); }
@@ -1640,17 +1642,17 @@ async function trfTick(){
     const c=await trfCenter(); if(!c) return; trf.ctr=c;
     const jobs=[]; if(trf.adsb) jobs.push(trfAdsb(c).then(r=>({k:'adsb',r}),e=>({k:'adsb',e}))); if(trf.ogn) jobs.push(trfOgn(c).then(r=>({k:'ogn',r}),e=>({k:'ogn',e})));
     const res=await Promise.all(jobs); if(!trf.layer) trf.layer=L.layerGroup().addTo(map); trf.layer.clearLayers();
-    const now=Date.now(), pts=[]; trf.cur={};
+    const now=Date.now(), pts=[]; const old=trf.cur; trf.cur={};
     ['adsb','ogn'].forEach(k=>{ if(!trf[k]) return; const x=res.find(q=>q.k===k); if(!x) return;
       if(x.e){ trf.last[k]={t:now,err:x.e.name==='AbortError'?'Zeitüberschreitung':x.e.message}; return; }
       let cnt=0, own=0;
-      for(const t of x.r){ if(trfIsOwn(t,c)){ own++; continue; } const a=trfAssess(t,c); cnt++; const key=trfKey(t); trf.cur[key]=t; trfTrail(t,now); pts.push([t.lat,t.lon]);
+      for(const t of x.r){ if(trfIsOwn(t,c)){ own++; continue; } const a=trfAssess(t,c); cnt++; const key=trfKey(t); t.seenAt=now; trf.cur[key]=t; trfTrail(t,now); pts.push([t.lat,t.lon]);
         L.marker([t.lat,t.lon],{icon:trfIcon(t,a.conflict),interactive:true,keyboard:false,zIndexOffset:300}).on('click',()=>{ trf.sel=key; trfShowSel(); }).addTo(trf.layer);
         if(a.conflict) trfRecord(t,c,a); }
       trf.last[k]={t:now,n:cnt,own};
     });
     for(const k in trf.trails) if(now-trf.trails[k].seen>900000) delete trf.trails[k];   // 15 min nicht gesehen: Spur verwerfen
-    if(trf.sel&&!trf.cur[trf.sel]) trf.sel=null;
+    if(trf.sel&&!trf.cur[trf.sel]){ const o=old[trf.sel]; if(o&&now-(o.seenAt||now)<60000) trf.cur[trf.sel]=o; else trf.sel=null; }   // Ziel kurz weg: Info bleibt noch 60 s
     trfShowSel();
     if(trf.fit&&pts.length){ trf.fit=false; const bnd=map.getBounds(); if(!pts.some(p=>bnd.contains(p))) map.fitBounds(L.latLngBounds(pts.concat([[c.lat,c.lon]])),{maxZoom:12,padding:[40,40]}); }   // nach dem Einschalten einmal dorthin schauen, wo der Verkehr ist
   }finally{ trf.busy=false; trfSave(); trfInfo(); }
