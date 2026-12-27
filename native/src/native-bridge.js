@@ -98,9 +98,10 @@ if (Capacitor.isNativePlatform()) {
   // ---- Beenden ohne Datenverlust: Aufnahmen liegen sofort in IndexedDB; hier nur Verbindung und Dienst sauber schliessen
   window.botwinsExit = async () => { try { await fgStop(); } catch (e) {} try { await App.exitApp(); } catch (e) {} };
 
-  // ---- kleine Schaltflaeche "Start" auf Ballon- und Feld-Seite
+  // ---- kleine Schaltflaeche "Start" nur auf der Demo-Seite (Ballon)
   window.addEventListener('DOMContentLoaded', () => {
-    if (!/\/(ballon|feld)\//.test(location.pathname)) return;
+    // seit 0.4.4 nur noch auf der Demo-Seite: in der Feld-App war der Knopf ueberfluessig und verdeckte die Tab-Leiste
+    if (!/\/ballon\//.test(location.pathname)) return;
     const b = document.createElement('button');
     b.textContent = '⌂'; b.title = 'Startseite';
     b.style.cssText = 'position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;width:40px;height:40px;border-radius:20px;border:0;background:#1f6feb;color:#fff;font-size:20px;opacity:.85';
