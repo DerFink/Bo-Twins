@@ -47,6 +47,8 @@ cp(path.join(root, 'feld'), path.join(www, 'feld'));
 { const fp = path.join(www, 'feld', 'index.html'); let fh = fs.readFileSync(fp, 'utf8');
   fh = fh.replace(/<link[^>]*cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet[^>]*>/, '<link rel="stylesheet" href="../ballon/lib/leaflet.css">')
     .replace(/<script[^>]*cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet[^>]*><\/script>/, '<script src="../ballon/lib/leaflet.js"></script>');
+  // Versionsnummer der Android-App in die Einstellungen (Anzeige "App-Version") einsetzen
+  fh = fh.replace('__ANDROID_VERSION__', JSON.parse(fs.readFileSync('package.json', 'utf8')).version);
   if (/cdnjs\.cloudflare/.test(fh)) { console.error('FEHLER: Feld-App verweist noch ins Netz'); process.exit(1); }
   fs.writeFileSync(fp, fh); }
 // Bruecke einbinden (nur in der nativen Kopie; die Web-Version bleibt unveraendert)
