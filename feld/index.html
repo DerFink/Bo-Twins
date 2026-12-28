@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-28 20:30
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-28 21:10
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v25 2026-12-28 21:10 Vertikalprofil: Schichten markiert wie in der Gasballon-Sim (Inversion blau, stabil gruen, bedingt labil gelb, labil rot) als Farbbaender hinter dem Skew-T mit Randstreifen, Temperaturkurve nach Schicht eingefaerbt, Legende und Schichtliste (Uebersicht), Legende oben im grossen Profil; Schwelle fuer labil waehlbar (0,65 oder 0,90 K/100 m) in den Einstellungen
  v24 2026-12-28 20:30 Vertikalprofil im Stil des DWD (Skew-T): schraege Isothermen, Trockenadiabaten, Druck in hPa links, Hoehe in m und Flugflaechen (FL) im Diagramm, Windfaehnchen mit Zahl in der gewaehlten Einheit; Karte: Tippen auf das Profil = gross/klein, Knopfleiste (Hoehe Start/NN, Wind kt/km/h/m/s, Temp+Tau); Vorschauhoehe 500/1000/2000/4000 m; Einstellungen: Darstellung Dunkel/Hell fuer die ganze App (kraeftige Farben, Kontrast); Wort Daten statt Modell
  v23 2026-12-28 18:10 Vertikalprofil: Vorschau aus dem Wettermodell (Temperatur, Taupunkt, Wind) schon vor dem Start, Hoehe 300/500/1000/2000 m waehlbar; nach Messbeginn wird die Vorschau darueber um die Abweichung zur Messung verschoben (nach oben abklingend bis 1000 m), rohes Modell grau; keine Linien mehr ueber Messluecken (>30 s); Karte: Profilfenster nochmals herausziehen = gross mit Achsen, Legende und Windpfeilen
  v22 2026-12-27 22:20 Verkehr: Abruf in der Android-App ueber die native HTTP-Schicht (ADS-B scheiterte an der CORS-Sperre), stabile Kennung bei OGN (Auswahl und Spur bleiben), Infofenster bleibt 60 s nach dem Verschwinden des Ziels
@@ -174,6 +175,9 @@ body.mapmode .hd,body.mapmode #msg{display:none}
 .pvb{flex:1;padding:8px 0;font-size:13px}button.pvon{background:#26364f;outline:2px solid #ff9f1c}
 #pEdge{left:0;border-radius:0 8px 8px 0;border-left:0}#dEdge{right:0;border-radius:8px 0 0 8px;border-right:0}
 
+/* ===== v25: Schichten (Inversion, stabil, bedingt labil, labil) ===== */
+.lgd{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 4px;font-size:12px;font-weight:600}.lgd i{display:inline-block;width:12px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lyr{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px}.lyr i{width:7px;height:20px;border-radius:2px;flex:none}.lyr b{margin-left:auto;white-space:nowrap}
 /* ===== v24: helle Darstellung fuer starkes Sonnenlicht: dunkle Schrift auf hellem Grund, kraeftigere Farben (Kontrast mindestens 4,5 : 1) ===== */
 body.light{--bg:#eef1f5;--card:#ffffff;--line:#b8c2d0;--tx:#101c2a;--mu:#47556a;--ok:#15803d;--ref:#a85a00;--sens:#1d4ed8;--bad:#b91c1c}
 body.light button.g{background:#dde4ee;color:#101c2a}
@@ -329,6 +333,8 @@ body.light #trfDlg .box,body.light .dlg .box{border-color:#c2410c}
  <div class="card"><b>Vertikalprofil Orbit</b> <small>Höhe über Start</small>
   <canvas id="cvP" width="900" height="1000"></canvas>
   <small>Skew-T wie beim DWD: schräge Linien = gleiche Temperatur, braune Kurven = Trockenadiabaten, rote Linien = Flugflächen (FL). Gemessen ist durchgezogen, <span style="color:var(--ref)">orange</span> die an die Messung angepasste Vorschau, grau die Daten unverändert. Rechts der Wind (Fähnchen in kt, Zahl in der gewählten Einheit).</small><br><small id="wxRef"></small></div>
+ <div class="card" id="lyrCard"><b>Schichten</b> <small id="lyrRef"></small><div class="lgd" id="lyrLeg"></div><div id="lyrList"><small>Noch keine Schichten.</small></div>
+  <small>Einstufung nach der Temperaturabnahme je 100 m wie in der Gasballon-Sim: Inversion unter 0, stabil bis 0,5, bedingt labil bis zur Schwelle (Einstellungen), darüber labil. Gemessen bis zur höchsten Messhöhe, darüber aus den angepassten Daten; die Daten haben nur wenige Druckflächen, unten ist die Einstufung daher grob.</small></div>
  <div class="row" id="pvRow"><small style="align-self:center;margin-right:4px">Vorschau bis</small><button class="g pvb" data-h="500">500 m</button><button class="g pvb" data-h="1000">1000 m</button><button class="g pvb" data-h="2000">2000 m</button><button class="g pvb" data-h="4000">4000 m</button></div>
  <div class="row">
   <div class="t"><small id="pvGL">Gradient Vorschau</small><b id="oGv">-</b></div>
@@ -386,7 +392,8 @@ body.light #trfDlg .box,body.light .dlg .box{border-color:#c2410c}
   <div class="row"><button class="g" id="trfCsv" style="flex:1">Als CSV speichern</button><button class="g" id="trfClr" style="flex:1">Liste löschen</button></div>
   <small style="display:block;margin-top:4px">OGN: Die Daten kommen von der Webseite live.glidernet.org (kein offizieller Abruf für Apps, das Format kann sich ändern). ADS-B: adsb.lol, ersatzweise adsb.fi.</small></div>
  <div class="card"><b>Darstellung</b> <small style="display:block;margin:4px 0">Hell: heller Hintergrund, dunkle Schrift und kräftigere Farben für starkes Sonnenlicht. Die Karte wird dabei automatisch hell (der Schalter „Karte hell statt dunkel“ unten bleibt einzeln einstellbar).</small>
-  <div class="seg"><button id="thDark">Dunkel</button><button id="thLight">Hell</button></div></div>
+  <div class="seg"><button id="thDark">Dunkel</button><button id="thLight">Hell</button></div>
+  <div class="swl"><span>Schicht „labil“ ab einer Temperaturabnahme von</span><select id="selThr"><option value="0.65">0,65 K/100 m</option><option value="0.9">0,90 K/100 m</option></select></div></div>
  <div class="card"><b>Daten und Karte</b> <small style="display:block;margin:4px 0">Die Luftfahrtkarte (Knopf ICAO auf der Karte, open flightmaps) ist eine Orientierungshilfe und ersetzt keine amtliche Luftfahrtkarte.</small>
   <label class="swl"><span>Wetterdaten auch über mobile Daten laden</span><input type="checkbox" id="swMob"></label>
   <label class="swl"><span>Karte vor dem Start sichern (nur WLAN)</span><input type="checkbox" id="swPre"></label>
@@ -454,16 +461,16 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // ---------- Einstellungen der App (im Handy gespeichert) ----------
 // mob = Wetter auch ueber mobile Daten laden, pre = Karte vor dem Start sichern (nur WLAN), fadeH = Windpfeile verblassen nach Stunden,
 // unit = Einheit der Windpfeile, prof/dash = Zustand der Fenster auf der Karte, tau = Taupunkt im Profil zeigen
-const cfg=Object.assign({theme:'dark',ref:'start',pvH:500,terr:false,icao:false,mob:false,pre:true,fadeH:4,unit:'km/h',prof:'open',dash:'full',tau:true},(()=>{ try{ return JSON.parse(localStorage.getItem('botwins_cfg')||'{}') }catch(e){ return {} } })());
+const cfg=Object.assign({thr:0.9,theme:'dark',ref:'start',pvH:500,terr:false,icao:false,mob:false,pre:true,fadeH:4,unit:'km/h',prof:'open',dash:'full',tau:true},(()=>{ try{ return JSON.parse(localStorage.getItem('botwins_cfg')||'{}') }catch(e){ return {} } })());
 
 // ---------- Farben: dunkel und hell (hell = kraeftigere Farben mit gutem Kontrast bei starkem Licht) ----------
 const PAL={
- dark:{plot:'#0b121c',grid:'#1f2c40',iso:'#3a2b2b',adi:'#6b3a35',zero:'#3d6fd8',tx:'#eef3fa',mut:'#9aabc4',lab:'#c9d4e6',fl:'#ff6b5e',T:'#f87171',Td:'#58a6ff',pre:'#ff9f1c',raw:'#8b949e',wind:'#ffffff',mwind:'#7895be',frame:'#28395a',orb:'#ff9f1c',cur:'#eef3fa'},
- light:{plot:'#ffffff',grid:'#c9d2de',iso:'#e1c9c9',adi:'#d49b92',zero:'#1d4ed8',tx:'#101c2a',mut:'#47556a',lab:'#1b2a3d',fl:'#b91c1c',T:'#b91c1c',Td:'#1d4ed8',pre:'#c2410c',raw:'#5b6574',wind:'#111111',mwind:'#3d5a85',frame:'#b8c2d0',orb:'#c2410c',cur:'#101c2a'}};
+ dark:{plot:'#0b121c',grid:'#1f2c40',iso:'#3a2b2b',adi:'#6b3a35',inv:'#5aa9ff',stab:'#4fd1a5',neut:'#ffc83d',labil:'#ff5d5d',zero:'#3d6fd8',tx:'#eef3fa',mut:'#9aabc4',lab:'#c9d4e6',fl:'#ff6b5e',T:'#f87171',Td:'#58a6ff',pre:'#ff9f1c',raw:'#8b949e',wind:'#ffffff',mwind:'#7895be',frame:'#28395a',orb:'#ff9f1c',cur:'#eef3fa'},
+ light:{plot:'#ffffff',grid:'#c9d2de',iso:'#e1c9c9',adi:'#d49b92',inv:'#1d4ed8',stab:'#0f766e',neut:'#a16207',labil:'#b91c1c',zero:'#1d4ed8',tx:'#101c2a',mut:'#47556a',lab:'#1b2a3d',fl:'#b91c1c',T:'#b91c1c',Td:'#1d4ed8',pre:'#c2410c',raw:'#5b6574',wind:'#111111',mwind:'#3d5a85',frame:'#b8c2d0',orb:'#c2410c',cur:'#101c2a'}};
 function pal(){ return cfg.theme==='light'?PAL.light:PAL.dark; }
 document.body.classList.toggle('light',cfg.theme==='light');
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v24', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v25', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -949,15 +956,53 @@ function modTemps(top,adj,tau){
   const o=[]; for(let i=0;i<=40;i++){ const h=top*i/40; o.push(modAt(h,'T')); if(tau) o.push(modAt(h,'D')); if(adj){ o.push(adjAt(adj,Math.max(h,adj.hm),'T')); if(tau) o.push(adjAt(adj,Math.max(h,adj.hm),'D')); } }
   return o.filter(v=>!isNaN(v));
 }
+// ---------- Schichten: Inversion, stabil, bedingt labil, labil (Einstufung wie in der Gasballon-Sim) ----------
+const LAY_MIN=40;                                                     // Schichten duenner als 40 m werden der Nachbarschicht zugeschlagen
+const LAY_NAMES={inv:'Inversion, Deckel für Thermik',stab:'Stabil',neut:'Bedingt labil',labil:'Labil'};
+function catOfG(g){ return g<0?'inv':g<0.5?'stab':g<(+cfg.thr||0.9)?'neut':'labil'; }   // g = Temperaturabnahme in K/100 m
+// Temperaturprofil in Stufen: Messung (Mittel je Stufe, Luecken linear), darueber die angepassten Daten; dann geglaettet und eingestuft
+function layerCalc(htop,adj){
+  const step=Math.max(10,Math.round(htop/150/10)*10), n=Math.floor(htop/step)+1, bins={}; let klo=1e9,khi=-1e9;
+  pts.forEach(q=>{ if(isNaN(q.T)||isNaN(q.h)) return; const k=Math.round(q.h/step); (bins[k]=bins[k]||[]).push(q.T); klo=Math.min(klo,k); khi=Math.max(khi,k); });
+  const meas=k=>bins[k].reduce((a,b)=>a+b)/bins[k].length, T=[], H=[];
+  for(let k=0;k<n;k++){ const h=k*step; let t=NaN;
+    if(bins[k]) t=meas(k);
+    else if(k>klo&&k<khi){ let a=k-1,b=k+1; while(a>klo&&!bins[a]) a--; while(b<khi&&!bins[b]) b++; if(bins[a]&&bins[b]) t=meas(a)+(meas(b)-meas(a))*(k-a)/(b-a); }
+    else t=adj?adjAt(adj,h,'T'):modAt(h,'T');
+    T.push(t); H.push(h); }
+  if(T.filter(v=>isNaN(v)).length>n*0.2||n<5) return [];
+  const w=Math.max(1,Math.round(20/step)), Ts=T.map((v,i)=>{ let sum=0,c=0; for(let j=Math.max(0,i-w);j<=Math.min(n-1,i+w);j++) if(!isNaN(T[j])){ sum+=T[j]; c++; } return c?sum/c:NaN; });
+  const g=Ts.map((v,i)=>{ const a=Math.max(0,i-1), b=Math.min(n-1,i+1); return -(Ts[b]-Ts[a])/((H[b]-H[a])/100); });
+  let L=[]; g.forEach((gi,i)=>{ if(isNaN(gi)) return; const c=catOfG(gi), z0=i?H[i]-step/2:H[0], z1=i<n-1?H[i]+step/2:H[n-1]; const l=L[L.length-1]; if(l&&l.cat===c) l.z1=z1; else L.push({z0,z1,cat:c}); });
+  for(let it=0;it<20&&L.length>1;it++){                                // zu duenne Schichten verschmelzen
+    const k=L.findIndex(l=>l.z1-l.z0<LAY_MIN); if(k<0) break; const t=k>0?k-1:k+1;
+    L[t].z0=Math.min(L[t].z0,L[k].z0); L[t].z1=Math.max(L[t].z1,L[k].z1); L.splice(k,1);
+    for(let j=L.length-1;j>0;j--) if(L[j].cat===L[j-1].cat){ L[j-1].z1=L[j].z1; L.splice(j,1); } }
+  L.forEach(l=>{ const a=Math.max(0,Math.round(l.z0/step)), b=Math.min(n-1,Math.round(l.z1/step)); l.g=b>a?-(Ts[b]-Ts[a])/((H[b]-H[a])/100):NaN; });
+  return L;
+}
+function layCol(L,h){ const P=pal(); for(const l of L) if(h>=l.z0&&h<=l.z1) return P[l.cat]; return L.length?P[L[L.length-1].cat]:null; }
+// Legende und Liste der Schichten (Uebersicht)
+function showLayers(L){
+  const P=pal(), nn=cfg.ref==='nn', off=nn?wxZ0():0, th=String(+cfg.thr||0.9).replace('.',',');
+  $('lyrRef').textContent='(Höhe '+(nn?'über NN':'über Start')+')';
+  $('lyrLeg').innerHTML=['inv','stab','neut','labil'].map(k=>'<span><i style="background:'+P[k]+'"></i>'+{inv:'Inversion',stab:'Stabil',neut:'Bedingt labil',labil:'Labil'}[k]+'</span>').join('');
+  $('lyrList').innerHTML=L.length?L.slice().reverse().map(l=>'<div class="lyr"><i style="background:'+P[l.cat]+'"></i><span>'+(l.cat==='labil'?'Labil, ab '+th+' K/100 m':LAY_NAMES[l.cat])+'</span><b>'+Math.round((l.z0+off)/10)*10+' – '+Math.round((l.z1+off)/10)*10+' m</b></div>').join(''):'<small>Noch keine Schichten (zu wenig Daten).</small>';
+}
 // Zeichnet die Datenlinien: ohne Messung rot/blau gestrichelt, mit Messung die rohen Daten grau und die angepasste Vorschau orange.
 // pt(v,h) rechnet Temperatur v und Hoehe h in Bildpunkte um (gerades oder schraeges Diagramm).
-function drawModel(x,pt,top,adj,tau,lw,dash){
+function drawModel(x,pt,top,adj,tau,lw,dash,tcol){
   const P=pal(), hs=[]; for(let i=0;i<=60;i++) hs.push(top*i/60);
   const path=(fn,col,w,h0)=>{ x.setLineDash(dash); x.strokeStyle=col; x.lineWidth=w; x.beginPath(); let st=false;
     [h0].concat(hs.filter(h=>h>h0)).forEach(h=>{ const v=fn(h); if(isNaN(v)){ st=false; return; } const q=pt(v,h); st?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]); st=true; }); x.stroke(); };
-  if(!adj){ if(tau) path(h=>modAt(h,'D'),P.Td,lw,0); path(h=>modAt(h,'T'),P.T,lw,0); }
+  // wie path, aber jedes Stueck in der Farbe seiner Schicht (die Strichelung laeuft ueber die Stuecke weiter)
+  const cpath=(fn,col,w,h0)=>{ if(!tcol){ path(fn,col,w,h0); return; } x.setLineDash(dash); x.lineWidth=w; let prev=null, acc=0;
+    [h0].concat(hs.filter(h=>h>h0)).forEach(h=>{ const v=fn(h); if(isNaN(v)){ prev=null; return; } const q=pt(v,h);
+      if(prev){ x.strokeStyle=tcol((h+prev.h)/2)||col; x.lineDashOffset=-acc; x.beginPath(); x.moveTo(prev.q[0],prev.q[1]); x.lineTo(q[0],q[1]); x.stroke(); acc+=Math.hypot(q[0]-prev.q[0],q[1]-prev.q[1]); }
+      prev={q,h}; }); x.lineDashOffset=0; };
+  if(!adj){ if(tau) path(h=>modAt(h,'D'),P.Td,lw,0); cpath(h=>modAt(h,'T'),P.T,lw,0); }
   else { if(tau) path(h=>modAt(h,'D'),P.raw,lw*0.6,0); path(h=>modAt(h,'T'),P.raw,lw*0.6,0);
-         if(tau) path(h=>adjAt(adj,h,'D'),P.pre,lw,adj.hm); path(h=>adjAt(adj,h,'T'),P.pre,lw,adj.hm); }
+         if(tau) path(h=>adjAt(adj,h,'D'),P.pre,lw,adj.hm); cpath(h=>adjAt(adj,h,'T'),P.pre,lw,adj.hm); }
   x.setLineDash([]);
 }
 // Kacheln unter dem Profil: Gradient der Vorschau und Abweichung zu den Daten
@@ -988,12 +1033,12 @@ function barb(x,cx,cy,fromDeg,kt,col,L,u){
   if(k>=5){ if(pos===0) pos=0.14; const a1=at(pos); x.beginPath(); x.moveTo(a1[0],a1[1]); x.lineTo(a1[0]+px*F*0.5+ux*0.25*F,a1[1]+py*F*0.5+uy*0.25*F); x.stroke(); }
 }
 function drawSkew(c){
-  const P=pal(), x=c.getContext('2d'), W=c.width, H=c.height, u=W/380, nn=cfg.ref==='nn', z0=wxZ0();    // alle Masse in Einheiten von 380 Bildpunkten Breite
+  const P=pal(), x=c.getContext('2d'), W=c.width, H=c.height, u=W/380, nn=cfg.ref==='nn', z0=wxZ0(), bigv=c.id==='cvM';    // alle Masse in Einheiten von 380 Bildpunkten Breite
   x.clearRect(0,0,W,H);
   const top=pvTop(), adj=wxAdj(), hs=pts.map(q=>q.h).filter(v=>!isNaN(v));
   const htop=Math.max(top,1.15*Math.max(0,...hs)), hmin=Math.min(0,...hs), hbot=hmin-0.03*htop;
   const pb=pAtH(hbot), ptp=pAtH(htop);
-  const Lm=58*u, Rm=62*u, Tm=8*u, Bm=66*u, w=W-Lm-Rm, hh=H-Tm-Bm, sk=0.30, px=v=>Math.max(1,v*u*0.55);
+  const Lm=58*u, Rm=62*u, Tm=(bigv?24:8)*u, Bm=66*u, w=W-Lm-Rm, hh=H-Tm-Bm, sk=0.30, px=v=>Math.max(1,v*u*0.55);
   const ly=p=>hh*Math.log(p/ptp)/Math.log(pb/ptp), lyH=h=>ly(pAtH(h));           // Abstand von oben, Druck logarithmisch
   // Temperaturbereich so waehlen, dass Messung und Daten trotz Schraege ins Bild passen
   const smp=[];
@@ -1008,7 +1053,10 @@ function drawSkew(c){
     Tmin=Math.floor((lo-0.04*span)/5)*5; if(hi<=Tmin+span*0.96) break; span+=5;
   }
   const lx=(T,l)=>Lm+(T-Tmin)/span*w+sk*(hh-l), PT=(v,h)=>[lx(v,lyH(h)),Tm+lyH(h)];
+  const LY=layerCalc(htop,adj);                                               // Schichten aus Messung und Daten
   x.save(); x.beginPath(); x.rect(Lm,Tm,w,hh); x.clip(); x.fillStyle=P.plot; x.fillRect(Lm,Tm,w,hh);
+  // Schichtbaender hinter dem Diagramm: helle Flaeche und kraeftiger Randstreifen rechts
+  LY.forEach(l=>{ const ya=Tm+lyH(Math.min(l.z1,htop)), yb=Tm+lyH(Math.max(l.z0,hbot)); x.globalAlpha=cfg.theme==='light'?0.16:0.18; x.fillStyle=P[l.cat]; x.fillRect(Lm,ya,w,yb-ya); x.globalAlpha=1; x.fillRect(Lm+w-7*u,ya,7*u,yb-ya); });
   // Isobaren (waagerecht), Isothermen (schraeg, 0 Grad blau), Trockenadiabaten (braun)
   const pst=niceStep(pb-ptp,7); x.lineWidth=px(1); x.strokeStyle=P.grid;
   for(let p=Math.ceil(ptp/pst)*pst;p<=pb;p+=pst){ const y=Tm+ly(p); x.beginPath(); x.moveTo(Lm,y); x.lineTo(Lm+w,y); x.stroke(); }
@@ -1025,12 +1073,12 @@ function drawSkew(c){
     x.beginPath(); x.moveTo(Lm,y); x.lineTo(Lm+5*u,y); x.stroke(); x.fillText(Math.round(v)+' m',Lm+7*u,y-2*u); }
   if(nn){ const y=Tm+lyH(0); x.setLineDash([4*u,3*u]); x.strokeStyle=P.mut; x.beginPath(); x.moveTo(Lm,y); x.lineTo(Lm+w,y); x.stroke(); x.setLineDash([]); x.fillStyle=P.lab; x.fillText('Start · '+Math.round(z0)+' m',Lm+7*u,y-2*u); }
   // Daten (Vorschau) zuerst, die Messung kommt darueber
-  if(WX) drawModel(x,PT,htop,adj,!!cfg.tau,px(3),[6*u,5*u]);
+  if(WX) drawModel(x,PT,htop,adj,!!cfg.tau,px(3),[6*u,5*u],LY.length?(h=>layCol(LY,h)):null);
   const line=(key,col)=>{ x.strokeStyle=col; x.lineWidth=px(4.5);
     for(let i=1;i<pts.length;i++){ const a=pts[i-1],b=pts[i]; if(isNaN(a[key])||isNaN(b[key])||isNaN(a.h)||isNaN(b.h)) continue;
       if(b.t-a.t>30000) continue;                               // Messluecke (z. B. Funk weg): nicht ueber die Luecke verbinden
-      const p1=PT(a[key],a.h), p2=PT(b[key],b.h); x.setLineDash(b.h<a.h-0.3?[8*u,6*u]:[]); x.beginPath(); x.moveTo(p1[0],p1[1]); x.lineTo(p2[0],p2[1]); x.stroke(); }
-    x.setLineDash([]); const l=pts[pts.length-1]; if(l&&!isNaN(l[key])&&!isNaN(l.h)){ const q=PT(l[key],l.h); x.fillStyle=col; x.beginPath(); x.arc(q[0],q[1],3.5*u,0,7); x.fill(); } };
+      const p1=PT(a[key],a.h), p2=PT(b[key],b.h); if(key==='T'&&LY.length) x.strokeStyle=layCol(LY,(a.h+b.h)/2)||col; x.setLineDash(b.h<a.h-0.3?[8*u,6*u]:[]); x.beginPath(); x.moveTo(p1[0],p1[1]); x.lineTo(p2[0],p2[1]); x.stroke(); }
+    x.setLineDash([]); const l=pts[pts.length-1]; if(l&&!isNaN(l[key])&&!isNaN(l.h)){ const q=PT(l[key],l.h); x.fillStyle=(key==='T'&&LY.length&&layCol(LY,l.h))||col; x.beginPath(); x.arc(q[0],q[1],3.5*u,0,7); x.fill(); } };
   if(cfg.tau) line('Td',P.Td); line('T',P.T);
   x.restore(); x.strokeStyle=P.frame; x.lineWidth=px(1); x.strokeRect(Lm,Tm,w,hh);
   // Druck links (hPa), Temperatur unten (°C)
@@ -1039,6 +1087,8 @@ function drawSkew(c){
   x.textAlign='center'; x.font=(8*u)+'px system-ui'; x.fillStyle=P.mut;
   for(let T=Math.ceil((Tmin-40)/5)*5;T<=Tmin+span;T+=5){ const X=lx(T,hh); if(X>=Lm+4*u&&X<=Lm+w-4*u) x.fillText(T+' °C',X,Tm+hh+11*u); }
   x.textAlign='left'; x.fillText('Temperatur in °C',Lm,Tm+hh+23*u);
+  // Legende der Schichten oben (grosses Profil auf der Karte; auf der Uebersicht steht sie in der Karte darunter)
+  if(bigv){ x.font='bold '+(8.5*u)+'px system-ui'; x.textAlign='left'; let X=Lm; [['inv','Inversion'],['stab','Stabil'],['neut','Bedingt labil'],['labil','Labil']].forEach(([k,t])=>{ x.fillStyle=P[k]; x.fillRect(X,Tm-15*u,11*u,9*u); x.fillStyle=P.tx; x.fillText(t,X+15*u,Tm-7*u); X+=15*u+x.measureText(t).width+10*u; }); }
   // Windfaehnchen rechts: gemessen kraeftig (verblassend), Daten blaugrau; Zahl in der gewaehlten Einheit
   try{ const k=UNITS[cfg.unit]||3.6, cx=Lm+w+16*u; x.font=(7*u)+'px system-ui';
     windArrows(niceStep(htop-hbot,9),htop).forEach(wd=>{ const y=Tm+lyH(wd.h); if(y<Tm+4*u||y>Tm+hh-4*u) return;
@@ -1051,11 +1101,12 @@ function drawSkew(c){
   leg([[P.T,'Temperatur']].concat(cfg.tau?[[P.Td,'Taupunkt']]:[]).concat(WX?(adj?[[P.pre,'Vorschau'],[P.raw,'Daten']]:[[P.raw,'gestrichelt = Daten']]):[]),Tm+hh+37*u);
   leg([[P.adi,'Trockenadiabaten'],[P.fl,'Flugflächen (FL)']],Tm+hh+50*u);
   x.fillStyle=P.mut; x.textAlign='right'; x.fillText('Wind: Fähnchen in kt, Zahl in '+cfg.unit,W-4*u,Tm+hh+50*u); x.textAlign='left';
+  return LY;
 }
 function drawProfile(){
   const c=$('cvP'); showPv();
   if(!pts.length&&!WX){ const x=c.getContext('2d'); x.clearRect(0,0,c.width,c.height); x.fillStyle=pal().mut; x.font='30px system-ui'; x.fillText('Noch keine Orbit-Daten und keine Wetterdaten',20,c.height/2); return; }
-  drawSkew(c);
+  showLayers(drawSkew(c));
 }
 function niceStep(range,n){ const r=range/n,m=Math.pow(10,Math.floor(Math.log10(r))),q=r/m; return (q<1.5?1:q<3.5?2:q<7.5?5:10)*m; }
 $('bStart').onclick=()=>{ const ok=setStartNow(); $('msg').textContent=ok?'Start gesetzt, Profil geleert':'Noch keine Orbit-Messung da'; if(ok){ preDone=false; wsCache.n=-1; autoNet(true); } };
@@ -1537,6 +1588,7 @@ function applyTheme(setMap){
 $('thDark').onclick=()=>{ cfg.theme='dark'; cfgSave(); applyTheme(true); };
 $('thLight').onclick=()=>{ cfg.theme='light'; cfgSave(); applyTheme(true); };
 applyTheme(false);
+$('selThr').value=String(+cfg.thr||0.9); $('selThr').onchange=e=>{ cfg.thr=+e.target.value; cfgSave(); drawProfile(); drawMapProf(true); };
 /*Versionen siehe unten*/ $('sdots').onclick=()=>document.querySelector('.tabs button[data-p=live]').click();
 wxRefresh(); applyPanels();
 
