@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-27 22:20
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-28 18:10
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v23 2026-12-28 18:10 Vertikalprofil: Vorschau aus dem Wettermodell (Temperatur, Taupunkt, Wind) schon vor dem Start, Hoehe 300/500/1000/2000 m waehlbar; nach Messbeginn wird die Vorschau darueber um die Abweichung zur Messung verschoben (nach oben abklingend bis 1000 m), rohes Modell grau; keine Linien mehr ueber Messluecken (>30 s); Karte: Profilfenster nochmals herausziehen = gross mit Achsen, Legende und Windpfeilen
  v22 2026-12-27 22:20 Verkehr: Abruf in der Android-App ueber die native HTTP-Schicht (ADS-B scheiterte an der CORS-Sperre), stabile Kennung bei OGN (Auswahl und Spur bleiben), Infofenster bleibt 60 s nach dem Verschwinden des Ziels
  v21 2026-12-27 22:40 Karte: Knopf Gelaende (OpenTopoMap statt Grundkarte) ganz links, dann ICAO, ADS-B, OGN; Radar-Knopf entfernt (Radarbild bleibt nur als automatischer Ersatz, wenn die Karte nicht laeuft)
  v20 2026-12-27 22:10 Verkehr: Antippen eines Ziels zeigt Infofenster und die mitgeschriebene Spur (ADS-B und OGN), Statuszeile mit Anzahl oder Fehler, Ausgangspunkt Orbit, sonst Handy-GPS; Wetter und Verkehr laufen auch nur mit Handy-GPS (Position vom Handy)
@@ -165,6 +166,11 @@ body.mapmode .hd,body.mapmode #msg{display:none}
 #dash.small{text-align:center}#dash.small .fullonly{display:none}#dash:not(.small) .smallonly{display:none}
 #dash .smallonly{font-weight:700;font-size:13px;color:#4ade80;margin-top:4px}
 .edge{position:absolute;z-index:900;top:100px;width:30px;height:70px;background:rgba(10,16,25,.92);border:1px solid #28395a;color:#9aabc4;font-size:18px;display:flex;align-items:center;justify-content:center}
+#pMore{left:96px;border-radius:0 8px 8px 0;border-left:0}
+#prof.big{width:100%;height:calc(100% - 120px);border-radius:14px;border:1px solid #28395a;z-index:950}
+#prof.big #pFoot button{font-size:13px;padding:10px 0}
+#pLess{display:none;position:absolute;top:8px;right:10px;padding:8px 14px;font-size:13px;border-radius:10px;z-index:2}#prof.big #pLess{display:block}
+.pvb{flex:1;padding:8px 0;font-size:13px}button.pvon{background:#26364f;outline:2px solid #ff9f1c}
 #pEdge{left:0;border-radius:0 8px 8px 0;border-left:0}#dEdge{right:0;border-radius:8px 0 0 8px;border-right:0}
 </style></head><body class="pg-live">
 <div class="hd"><h1>Bo Twins</h1>
@@ -242,8 +248,10 @@ body.mapmode .hd,body.mapmode #msg{display:none}
    <canvas id="cvM"></canvas>
    <div id="pFoot"><button id="pTemp" class="g">Temp+Tau</button><button id="pUnit" class="g">km/h</button></div>
    <div class="grip" id="pGrip" title="Einklappen"><i></i></div>
+   <button id="pLess" class="g" hidden>Verkleinern</button>
   </div>
   <button class="edge" id="pEdge" hidden>›</button>
+  <button class="edge" id="pMore" hidden title="Profil gross">›</button>
   <!-- Dashboard rechts: Orbit-Werte, verkleinerbar (voll, klein, eingeklappt) -->
   <div class="ov" id="dash">
    <div class="dsm"><small>über Start</small><div class="dbig" id="dAgl">-</div><div id="dNN" class="fullonly">NN -</div></div>
@@ -296,7 +304,12 @@ body.mapmode .hd,body.mapmode #msg{display:none}
 <div class="page" id="p-prof">
  <div class="card"><b>Vertikalprofil Orbit</b> <small>Höhe über Start</small>
   <canvas id="cvP" width="900" height="760"></canvas>
-  <small><span style="color:#f87171">━</span> Temperatur &nbsp;<span style="color:#58a6ff">━</span> Taupunkt &nbsp;gestrichelt = Abstieg &nbsp;<span style="color:#8b949e">┅</span> Wettermodell</small><br><small id="wxRef"></small></div>
+  <small><span style="color:#f87171">━</span> Temperatur &nbsp;<span style="color:#58a6ff">━</span> Taupunkt &nbsp;gestrichelt = Abstieg &nbsp;<span style="color:#8b949e">┅</span> Wettermodell</small><br><small>Vorschau (Wettermodell) vor dem Start; mit Messung wird sie <span style="color:#ff9f1c">orange</span> an die Messung angepasst, das unveränderte Modell bleibt <span style="color:#8b949e">grau</span>. Rechts der Wind (weiß = gemessen, blaugrau = Modell).</small><br><small id="wxRef"></small></div>
+ <div class="row" id="pvRow"><small style="align-self:center;margin-right:4px">Vorschau bis</small><button class="g pvb" data-h="300">300 m</button><button class="g pvb" data-h="500">500 m</button><button class="g pvb" data-h="1000">1000 m</button><button class="g pvb" data-h="2000">2000 m</button></div>
+ <div class="row">
+  <div class="t"><small id="pvGL">Gradient Vorschau</small><b id="oGv">-</b></div>
+  <div class="t"><small id="pvDL">Abweichung Modell</small><b id="oDv">-</b></div>
+ </div>
  <div class="row">
   <div class="t"><small>Orbit Temperatur</small><b id="oT">-</b></div>
   <div class="t"><small>Taupunkt</small><b id="oD">-</b></div>
@@ -415,9 +428,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // ---------- Einstellungen der App (im Handy gespeichert) ----------
 // mob = Wetter auch ueber mobile Daten laden, pre = Karte vor dem Start sichern (nur WLAN), fadeH = Windpfeile verblassen nach Stunden,
 // unit = Einheit der Windpfeile, prof/dash = Zustand der Fenster auf der Karte, tau = Taupunkt im Profil zeigen
-const cfg=Object.assign({terr:false,icao:false,mob:false,pre:true,fadeH:4,unit:'km/h',prof:'open',dash:'full',tau:true},(()=>{ try{ return JSON.parse(localStorage.getItem('botwins_cfg')||'{}') }catch(e){ return {} } })());
+const cfg=Object.assign({pvH:500,terr:false,icao:false,mob:false,pre:true,fadeH:4,unit:'km/h',prof:'open',dash:'full',tau:true},(()=>{ try{ return JSON.parse(localStorage.getItem('botwins_cfg')||'{}') }catch(e){ return {} } })());
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v22', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v23', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -698,7 +711,7 @@ function showMap(d){
   if(useRadar||!map){ const w=$('mapwrap'); const c=$('radar'); if(w.clientWidth&&(c.width!==w.clientWidth*2)){ c.width=w.clientWidth*2; c.height=w.clientHeight*2; } drawRadar(hasB,hasO); }
 }
 // Platz, den die Fenster links (Profil) und rechts (Dashboard) auf der Karte belegen
-function panelPad(){ return {l:cfg.prof==='open'?96:0, r:cfg.dash==='closed'?0:130}; }
+function panelPad(){ return {l:cfg.prof!=='closed'?96:0, r:cfg.dash==='closed'?0:130}; }
 // liegt der Punkt im freien Kartenbereich (ohne Fenster, Kopfzeile und Folgen-Leiste)?
 function inView(ll){ const p=map.latLngToContainerPoint(ll), sz=map.getSize(), pd=panelPad(); return p.x>pd.l+24&&p.x<sz.x-pd.r-24&&p.y>50&&p.y<sz.y-90; }
 // Folgen: Ausschnitt wird nur angepasst, wenn ein Symbol sonst aus dem Bild liefe (spart Kacheln)
@@ -874,28 +887,84 @@ function showProfile(d,hb,hg){
   const sp=o.T-o.Td; $('oCl').textContent=(isNaN(sp)||isNaN(hb))?'-':'≈ '+Math.round(hb+125*Math.max(sp,0))+' m';
   drawProfile();
 }
+// ---------- Vorschau aus dem Wettermodell, an die Messung angepasst ----------
+// Vor dem Start zeigt das Profil nur das Modell. Mit Messung gilt: gemessen = durchgezogen, darueber die Vorschau um die Abweichung
+// (Messung minus Modell am aktuellen Punkt) verschoben; die Abweichung klingt mit der Hoehe linear bis ADJ_ZERO (m ueber Start) auf null ab.
+const ADJ_ZERO=1000;
+function wxZ0(){ return start.gps0!==null?start.gps0:(WX?WX.elev:0); }
+// Modellwert (key 'T' oder 'D') in h Metern ueber Start, zwischen den Druckstufen linear; unter der untersten Stufe gleichbleibend
+function modAt(h,key){
+  if(!WX||!WX.rows.length) return NaN; const r=WX.rows, z=h+wxZ0();
+  if(z<=r[0].z) return r[0][key]===undefined?NaN:r[0][key];
+  for(let i=0;i<r.length-1;i++) if(z<=r[i+1].z){ const a=r[i],b=r[i+1]; if(a[key]===undefined||b[key]===undefined) return NaN; return a[key]+(b[key]-a[key])*(z-a.z)/(b.z-a.z); }
+  return NaN;
+}
+// Abweichung zwischen letzter Messung (nicht aelter als 10 min) und Modell in dieser Hoehe; null = nichts anzupassen
+function wxAdj(){
+  if(!WX||!pts.length) return null; const q=pts[pts.length-1];
+  if(Date.now()-q.t>600e3||isNaN(q.T)||isNaN(q.h)) return null;
+  const mT=modAt(q.h,'T'); if(isNaN(mT)) return null; const mD=modAt(q.h,'D');
+  return {hm:q.h,dT:q.T-mT,dD:(isNaN(q.Td)||isNaN(mD))?NaN:q.Td-mD};
+}
+// Modell in h Metern, angepasst: ab Messhoehe um die abklingende Abweichung verschoben
+function adjAt(a,h,key){
+  const m=modAt(h,key); if(isNaN(m)) return NaN; const off=key==='T'?a.dT:(isNaN(a.dD)?0:a.dD);
+  const f=a.hm>=ADJ_ZERO?0:Math.max(0,Math.min(1,1-(h-a.hm)/(ADJ_ZERO-a.hm))); return m+off*f;
+}
+// Alle Modell-Temperaturen (roh und angepasst) fuer die Temperaturachse
+function modTemps(top,adj,tau){
+  const o=[]; for(let i=0;i<=40;i++){ const h=top*i/40; o.push(modAt(h,'T')); if(tau) o.push(modAt(h,'D')); if(adj){ o.push(adjAt(adj,Math.max(h,adj.hm),'T')); if(tau) o.push(adjAt(adj,Math.max(h,adj.hm),'D')); } }
+  return o.filter(v=>!isNaN(v));
+}
+// Zeichnet die Modelllinien: ohne Messung rot/blau gestrichelt, mit Messung das rohe Modell grau und die angepasste Vorschau orange
+function drawModel(x,X,Y,top,adj,tau,lw,dash){
+  const hs=[]; for(let i=0;i<=60;i++) hs.push(top*i/60);
+  const path=(fn,col,w,h0)=>{ x.setLineDash(dash); x.strokeStyle=col; x.lineWidth=w; x.beginPath(); let st=false;
+    [h0].concat(hs.filter(h=>h>h0)).forEach(h=>{ const v=fn(h); if(isNaN(v)){ st=false; return; } st?x.lineTo(X(v),Y(h)):x.moveTo(X(v),Y(h)); st=true; }); x.stroke(); };
+  if(!adj){ if(tau) path(h=>modAt(h,'D'),'#58a6ff',lw,0); path(h=>modAt(h,'T'),'#f87171',lw,0); }
+  else { if(tau) path(h=>modAt(h,'D'),'#8b949e',lw*0.6,0); path(h=>modAt(h,'T'),'#8b949e',lw*0.6,0);
+         if(tau) path(h=>adjAt(adj,h,'D'),'#ff9f1c',lw,adj.hm); path(h=>adjAt(adj,h,'T'),'#ff9f1c',lw,adj.hm); }
+  x.setLineDash([]);
+}
+// Kacheln unter dem Profil: Gradient der Vorschau und Abweichung zum Modell
+function showPv(){
+  const top=pvTop(), adj=wxAdj(); document.querySelectorAll('#pvRow .pvb').forEach(b=>b.classList.toggle('pvon',+b.dataset.h===top));
+  const g=(modAt(top,'T')-modAt(0,'T'))/top*100; $('pvGL').textContent='Gradient Vorschau (Modell, 0–'+top+' m)'; $('oGv').textContent=isNaN(g)?'-':f(g,1,'K/100 m');
+  if(adj){ $('pvDL').textContent='Abweichung Modell (Messung − Modell)'; $('oDv').textContent=(adj.dT>=0?'+':'')+f(adj.dT,1,'K'); }
+  else { const d=modAt(0,'D'); $('pvDL').textContent='Taupunkt am Boden (Modell)'; $('oDv').textContent=isNaN(d)?'-':f(d,1,'°C'); }
+}
+function pvTop(){ return PV_OPTS.includes(cfg.pvH)?cfg.pvH:500; }
+const PV_OPTS=[300,500,1000,2000];
+document.querySelectorAll('#pvRow .pvb').forEach(b=>b.onclick=()=>{ cfg.pvH=+b.dataset.h; cfgSave(); drawProfile(); drawMapProf(true); });
 function drawProfile(){
-  const c=$('cvP'),x=c.getContext('2d'),W=c.width,H=c.height,L0=90,B=60,T=20,R=20;
-  x.clearRect(0,0,W,H);
-  if(!pts.length){x.fillStyle='#8b949e';x.font='30px system-ui';x.fillText('Noch keine Orbit-Daten mit Höhe',L0,H/2);return}
-  const hs=pts.map(q=>q.h); let ylo=Math.min(0,...hs),yhi=Math.max(20,...hs); const pad=(yhi-ylo)*0.08; ylo-=pad; yhi+=pad;
-  const ts=pts.flatMap(q=>[q.T,q.Td]).filter(v=>!isNaN(v)); let xlo=Math.min(...ts)-1,xhi=Math.max(...ts)+1; if(xhi-xlo<4){const m=(xhi+xlo)/2;xlo=m-2;xhi=m+2}
+  const c=$('cvP'),x=c.getContext('2d'),W=c.width,H=c.height,L0=90,B=60,T=20,R=80;
+  x.clearRect(0,0,W,H); showPv();
+  if(!pts.length&&!WX){x.fillStyle='#8b949e';x.font='30px system-ui';x.fillText('Noch keine Orbit-Daten und keine Wetterdaten',L0,H/2);return}
+  const top=pvTop(), hs=pts.map(q=>q.h), adj=wxAdj();
+  let ylo=Math.min(0,...hs), yhi=Math.max(top,...hs.map(h=>h*1.15)); const pad=(yhi-ylo)*0.02; ylo-=pad; yhi+=pad;
+  // Temperaturachse: Messung und Modell (roh und angepasst) im sichtbaren Hoehenbereich
+  const ts=pts.flatMap(q=>[q.T,q.Td]).filter(v=>!isNaN(v)).concat(modTemps(yhi,adj,true)); let xlo=Math.min(...ts)-1,xhi=Math.max(...ts)+1; if(!ts.length||!isFinite(xlo)){xlo=0;xhi=10} if(xhi-xlo<4){const m=(xhi+xlo)/2;xlo=m-2;xhi=m+2}
   const X=v=>L0+(v-xlo)/(xhi-xlo)*(W-L0-R), Y=v=>T+(yhi-v)/(yhi-ylo)*(H-T-B);
   x.strokeStyle='#21262d';x.fillStyle='#8b949e';x.font='24px system-ui';x.lineWidth=1;
   const ys=niceStep(yhi-ylo,6); for(let v=Math.ceil(ylo/ys)*ys;v<=yhi;v+=ys){x.beginPath();x.moveTo(L0,Y(v));x.lineTo(W-R,Y(v));x.stroke();x.fillText(Math.round(v)+' m',4,Y(v)+8)}
   const xs=niceStep(xhi-xlo,5); for(let v=Math.ceil(xlo/xs)*xs;v<=xhi;v+=xs){x.beginPath();x.moveTo(X(v),T);x.lineTo(X(v),H-B);x.stroke();x.fillText(v.toFixed(xs<1?1:0)+' °C',X(v)-24,H-B+30)}
+  // Vorschau aus dem Wettermodell zuerst, die Messung kommt darueber
+  if(WX) drawModel(x,X,Y,yhi,adj,true,3,[10,8]);
   const line=(key,col)=>{
     x.strokeStyle=col;x.lineWidth=4;
     for(let i=1;i<pts.length;i++){
       const a=pts[i-1],b=pts[i]; if(isNaN(a[key])||isNaN(b[key])) continue;
+      if(b.t-a.t>30000) continue;                    // Messluecke (z. B. Funk weg): nicht ueber die Luecke verbinden
       x.setLineDash(b.h<a.h-0.3?[12,10]:[]); x.beginPath();x.moveTo(X(a[key]),Y(a.h));x.lineTo(X(b[key]),Y(b.h));x.stroke();
     }
-    x.setLineDash([]); const l=pts[pts.length-1]; if(!isNaN(l[key])){x.fillStyle=col;x.beginPath();x.arc(X(l[key]),Y(l.h),9,0,7);x.fill()}
+    x.setLineDash([]); const l=pts[pts.length-1]; if(l&&!isNaN(l[key])){x.fillStyle=col;x.beginPath();x.arc(X(l[key]),Y(l.h),9,0,7);x.fill()}
   };
   line('Td','#58a6ff'); line('T','#f87171');
-  // Wettermodell (Open-Meteo) gestrichelt grau: Temperatur ueber der Hoehe ueber Start
-  if(WX){ const z0=start.gps0!==null?start.gps0:WX.elev; x.setLineDash([10,8]); x.strokeStyle='#8b949e'; x.lineWidth=3; x.beginPath(); let st=false;
-    WX.rows.forEach(r=>{ const h=r.z-z0; if(h<ylo||h>yhi) return; st?x.lineTo(X(r.T),Y(h)):x.moveTo(X(r.T),Y(h)); st=true; }); x.stroke(); x.setLineDash([]); }
+  // Windpfeile rechts: gemessen weiss (verblassend), Modell blaugrau
+  try{ const k=UNITS[cfg.unit]||3.6, cx=W-R+38; x.font='20px system-ui'; x.textAlign='center';
+    windArrows(niceStep(yhi-ylo,6),yhi).forEach(w=>{ const cy=Y(w.h); if(cy<T||cy>H-B) return;
+      const col=w.src==='m'?'rgba(230,237,243,'+(1-w.fade)+')':'rgba(120,150,190,.85)'; arrowAt(x,cx,cy,w.to,34,col,3); x.fillStyle=col; x.fillText(String(Math.round(w.spd*k)),cx,cy+32); });
+    x.textAlign='left'; }catch(e){}
 }
 function niceStep(range,n){ const r=range/n,m=Math.pow(10,Math.floor(Math.log10(r))),q=r/m; return (q<1.5?1:q<3.5?2:q<7.5?5:10)*m; }
 $('bStart').onclick=()=>{ const ok=setStartNow(); $('msg').textContent=ok?'Start gesetzt, Profil geleert':'Noch keine Orbit-Messung da'; if(ok){ preDone=false; wsCache.n=-1; autoNet(true); } };
@@ -1170,8 +1239,8 @@ async function loadWx(manual){
   if(!netAllowed(manual,'wx')){ wxMsg(navigator.onLine===false?'Kein Netz.':'Nur mobile Daten da: Schalter „Wetterdaten auch über mobile Daten laden“ oder den Knopf drücken.'); return false; }
   wxBusy=true; wxMsg('Lade Wetterdaten …');
   try{
-    const h=['temperature_2m','wind_speed_10m','wind_direction_10m'];
-    WX_LEVELS.forEach(L=>['temperature','wind_speed','wind_direction','geopotential_height'].forEach(v=>h.push(v+'_'+L+'hPa')));
+    const h=['temperature_2m','dew_point_2m','wind_speed_10m','wind_direction_10m'];
+    WX_LEVELS.forEach(L=>['temperature','relative_humidity','wind_speed','wind_direction','geopotential_height'].forEach(v=>h.push(v+'_'+L+'hPa')));
     const url='https://api.open-meteo.com/v1/forecast?latitude='+ref.lat.toFixed(4)+'&longitude='+ref.lon.toFixed(4)+'&hourly='+h.join(',')+'&wind_speed_unit=ms&timezone=UTC&forecast_days=1';
     const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),12000);
     const r=await fetch(url,{signal:ctl.signal}); clearTimeout(to); if(!r.ok) throw new Error('HTTP '+r.status);
@@ -1180,17 +1249,19 @@ async function loadWx(manual){
     const g=n=>H[n]&&H[n][k], rows=[];
     // Wind: Richtung "aus" in Bewegung der Luft nach Osten (u) und Norden (v) umrechnen
     const uv=(sp,dir)=>[-sp*Math.sin(dir*Math.PI/180),-sp*Math.cos(dir*Math.PI/180)];
-    if(g('temperature_2m')!=null&&g('wind_speed_10m')!=null){ const [u,v]=uv(g('wind_speed_10m'),g('wind_direction_10m')); rows.push({z:elev+10,T:g('temperature_2m'),u,v}); }
+    if(g('temperature_2m')!=null&&g('wind_speed_10m')!=null){ const [u,v]=uv(g('wind_speed_10m'),g('wind_direction_10m')); rows.push({z:elev+10,T:g('temperature_2m'),D:g('dew_point_2m')==null?NaN:g('dew_point_2m'),u,v}); }
     WX_LEVELS.forEach(L=>{ const z=g('geopotential_height_'+L+'hPa'),T=g('temperature_'+L+'hPa'),sp=g('wind_speed_'+L+'hPa'),dr=g('wind_direction_'+L+'hPa');
-      if(z!=null&&T!=null&&sp!=null&&dr!=null&&z>elev+40){ const [u,v]=uv(sp,dr); rows.push({z,T,u,v}); } });
+      if(z!=null&&T!=null&&sp!=null&&dr!=null&&z>elev+40){ const [u,v]=uv(sp,dr); const rh=g('relative_humidity_'+L+'hPa'); rows.push({z,T,D:rh>0?tdRh(T,rh):NaN,u,v}); } });
     rows.sort((a,b)=>a.z-b.z); if(rows.length<3) throw new Error('zu wenige Höhenstufen');
-    WX={t:now,valid:tt[k],lat:+j.latitude,lon:+j.longitude,elev,rows}; wxFail=0;
+    WX={v:2,t:now,valid:tt[k],lat:+j.latitude,lon:+j.longitude,elev,rows}; wxFail=0;
     try{ localStorage.setItem('botwins_wx',JSON.stringify(WX)); }catch(e){}
     wxRefresh(); if(fromPhone) wxMsg($('wxInfo').textContent+' (Position vom Handy-GPS)'); drawMapProf(true); drawProfile(); return true;
   }catch(e){ wxFail=Date.now(); wxMsg('Wetterdaten nicht geladen: '+(e.name==='AbortError'?'Zeitüberschreitung':e.message)); return false; }
   finally{ wxBusy=false; }
 }
 // Modell an einer Hoehe (Meter ueber NN): Temperatur und Wind
+// Taupunkt aus Temperatur und relativer Feuchte (Magnus-Formel)
+function tdRh(T,rh){ const a=17.62,b=243.12,g=Math.log(rh/100)+a*T/(b+T); return b*g/(a-g); }
 function wxAt(z){
   if(!WX) return null; const r=WX.rows; if(z<r[0].z-150||z>r[r.length-1].z) return null;
   let i=0; while(i<r.length-2&&r[i+1].z<z) i++; const a=r[i],b=r[i+1],k=b.z===a.z?0:Math.max(0,Math.min(1,(z-a.z)/(b.z-a.z)));
@@ -1200,7 +1271,7 @@ function wxAt(z){
 let autoAt=0;
 function autoNet(force){
   const n=Date.now(); if(!force&&n-autoAt<30000) return; autoAt=n;
-  if(!wxBusy&&(!WX||n-WX.t>3600e3)&&n-wxFail>300e3&&netAllowed(false,'wx')) loadWx(false);
+  if(!wxBusy&&(!WX||WX.v!==2||n-WX.t>3600e3)&&n-wxFail>300e3&&netAllowed(false,'wx')) loadWx(false);
   if(map&&!preDone&&fitted) prefetchView(false);
 }
 // Auch ohne Tracker: kurz nach dem Start und dann jede Minute versuchen (Position kommt notfalls vom Handy-GPS)
@@ -1242,38 +1313,49 @@ function arrowAt(x,cx,cy,toDeg,len,col,lw){
 function drawMapProf(force){
   const now=Date.now(); if(!force&&now-profT<1000) return; profT=now;
   const c=$('cvM'); if($('prof').hidden||!c.clientWidth||!c.clientHeight) return;
-  const dpr=window.devicePixelRatio||1, W=Math.round(c.clientWidth*dpr), H=Math.round(c.clientHeight*dpr);
+  const big=cfg.prof==='big', dpr=window.devicePixelRatio||1, W=Math.round(c.clientWidth*dpr), H=Math.round(c.clientHeight*dpr);
   if(c.width!==W||c.height!==H){ c.width=W; c.height=H; }
-  const x=c.getContext('2d'), u=dpr, L0=24*u, R0=4*u, T0=16*u, B0=4*u; x.clearRect(0,0,W,H);
-  const cur=pts.length?pts[pts.length-1].h:NaN, hs=pts.map(q=>q.h);
+  const u=dpr*(big?1.7:1), x=c.getContext('2d'), L0=24*u, R0=4*u, T0=16*u, B0=(big?70:4)*dpr; x.clearRect(0,0,W,H);
+  const cur=pts.length?pts[pts.length-1].h:NaN, hs=pts.map(q=>q.h), top=pvTop(), adj=wxAdj();
   const hmax=hs.reduce((m,v)=>Math.max(m,v),isNaN(cur)?0:cur), hmin=hs.reduce((m,v)=>Math.min(m,v),0);
-  const step0=niceStep(Math.max(500,hmax*1.15)-hmin,4), yhi=Math.max(500,Math.ceil(hmax*1.15/step0)*step0), ylo=Math.min(0,hmin);
+  const step0=niceStep(Math.max(top,hmax*1.15)-hmin,4), yhi=Math.max(top,Math.ceil(hmax*1.15/step0)*step0), ylo=Math.min(0,hmin);
   const Y=h=>T0+(yhi-h)/(yhi-ylo)*(H-T0-B0);
-  // Temperaturbereich aus Messung und Modell
-  const z0=start.gps0!==null?start.gps0:(WX?WX.elev:0); const tv=[];
+  // Temperaturbereich aus Messung und Modell (roh und angepasst)
+  const tv=modTemps(yhi,adj,!!cfg.tau);
   pts.forEach(q=>{ if(!isNaN(q.T)) tv.push(q.T); if(cfg.tau&&!isNaN(q.Td)) tv.push(q.Td); });
-  if(WX) WX.rows.forEach(r=>{ const h=r.z-z0; if(h>=ylo&&h<=yhi) tv.push(r.T); });
   let xlo=tv.length?tv.reduce((m,v)=>Math.min(m,v),99)-1:0, xhi=tv.length?tv.reduce((m,v)=>Math.max(m,v),-99)+1:10; if(xhi-xlo<6){ const m=(xhi+xlo)/2; xlo=m-3; xhi=m+3; }
   const wx0=W-R0-30*u;                                    // rechts davon stehen die Windpfeile
   const X=v=>L0+(v-xlo)/(xhi-xlo)*(wx0-L0-2*u);
   // Raster und Hoehenbeschriftung
   x.font=(9*u)+'px system-ui'; x.fillStyle='#9aabc4'; x.strokeStyle='#1f2c40'; x.lineWidth=1; x.textAlign='left';
   x.fillText('m',3*u,10*u);
-  const gs=niceStep(yhi-ylo,4); for(let v=Math.ceil(ylo/gs)*gs;v<=yhi;v+=gs){ x.beginPath(); x.moveTo(L0,Y(v)); x.lineTo(W-R0,Y(v)); x.stroke(); x.fillText(String(Math.round(v)),2*u,Y(v)+3*u); }
-  // Wettermodell gestrichelt
-  if(WX){ x.setLineDash([5*u,4*u]); x.strokeStyle='#6b7a90'; x.lineWidth=1.5*u; x.beginPath(); let st=false; WX.rows.forEach(r=>{ const h=r.z-z0; if(h<ylo||h>yhi) return; st?x.lineTo(X(r.T),Y(h)):x.moveTo(X(r.T),Y(h)); st=true; }); x.stroke(); x.setLineDash([]); }
-  // Messung: Temperatur rot, Taupunkt blau
-  const ln=(key,col)=>{ x.strokeStyle=col; x.lineWidth=2*u; x.beginPath(); let st=false; pts.forEach(q=>{ if(isNaN(q[key])){ st=false; return; } st?x.lineTo(X(q[key]),Y(q.h)):x.moveTo(X(q[key]),Y(q.h)); st=true; }); x.stroke(); };
+  const gs=niceStep(yhi-ylo,big?8:4); for(let v=Math.ceil(ylo/gs)*gs;v<=yhi;v+=gs){ x.beginPath(); x.moveTo(L0,Y(v)); x.lineTo(W-R0,Y(v)); x.stroke(); x.fillText(String(Math.round(v)),2*u,Y(v)+3*u); }
+  if(big){   // grosse Ansicht: senkrechte Temperaturlinien mit Beschriftung unten
+    const xs=niceStep(xhi-xlo,6); x.textAlign='center';
+    for(let v=Math.ceil(xlo/xs)*xs;v<=xhi;v+=xs){ x.beginPath(); x.moveTo(X(v),T0); x.lineTo(X(v),H-B0); x.stroke(); x.fillText(v.toFixed(xs<1?1:0)+' °C',X(v),H-B0+16*dpr); }
+    x.textAlign='left';
+  }
+  // Wettermodell: ohne Messung rot/blau gestrichelt, mit Messung grau (roh) und orange (angepasste Vorschau)
+  if(WX) drawModel(x,X,Y,yhi,adj,!!cfg.tau,(big?3:1.5)*dpr*(big?1:1),[5*u,4*u]);
+  // Messung: Temperatur rot, Taupunkt blau; bei einer Luecke (>30 s) wird die Linie unterbrochen
+  const ln=(key,col)=>{ x.strokeStyle=col; x.lineWidth=2*u; x.beginPath(); let st=false,pt=0; pts.forEach(q=>{ if(isNaN(q[key])||(st&&q.t-pt>30000)){ st=false; } if(isNaN(q[key])) return; st?x.lineTo(X(q[key]),Y(q.h)):x.moveTo(X(q[key]),Y(q.h)); st=true; pt=q.t; }); x.stroke(); };
   if(cfg.tau) ln('Td','#4cc9ff'); ln('T','#ff6e5f');
   // Orbit: waagerechte Linie in seiner Hoehe mit Punkt
   if(!isNaN(cur)){ x.strokeStyle='#ff9f1c'; x.lineWidth=1*u; x.beginPath(); x.moveTo(L0,Y(cur)); x.lineTo(W-R0,Y(cur)); x.stroke(); x.fillStyle='#ff9f1c'; x.beginPath(); x.arc(W-R0-6*u,Y(cur),5*u,0,7); x.fill(); }
   // Windpfeile: gemessen weiss (verblassend), Modell blaugrau
-  const ws=niceStep(yhi-ylo,6), k=UNITS[cfg.unit]||3.6, cx=wx0+14*u;
+  const ws=niceStep(yhi-ylo,big?10:6), k=UNITS[cfg.unit]||3.6, cx=wx0+14*u;
   windArrows(ws,yhi).forEach(w=>{
     const cy=Y(w.h); if(cy<T0||cy>H-B0) return;
     const col=w.src==='m'?'rgba(230,237,243,'+(1-w.fade)+')':'rgba(120,150,190,.75)';
     arrowAt(x,cx,cy,w.to,18*u,col,1.8*u); x.fillStyle=w.src==='m'?'rgba(154,171,196,'+(1-w.fade)+')':'rgba(120,150,190,.75)'; x.textAlign='center'; x.font=(8*u)+'px system-ui'; x.fillText(String(Math.round(w.spd*k)),cx,cy+17*u);
   });
+  if(big){   // Legende ganz unten in zwei Zeilen
+    x.textAlign='left'; x.font=(8*u)+'px system-ui';
+    const leg=(items,ly)=>{ let lx=8*dpr; items.forEach(([col,t])=>{ x.fillStyle=col; x.fillRect(lx,ly-5*dpr,16*dpr,3*dpr); x.fillStyle='#eef3fa'; x.fillText(t,lx+20*dpr,ly); lx+=20*dpr+x.measureText(t).width+14*dpr; }); };
+    leg([['#ff6e5f','Temperatur'],['#4cc9ff','Taupunkt'],['#ff9f1c','Orbit-Höhe']],H-26*dpr);
+    leg(adj?[['#ff9f1c','Vorschau, angepasst'],['#8b949e','Modell unverändert']]:[['#8b949e','gestrichelt = Wettermodell']],H-8*dpr);
+    x.fillStyle='#9aabc4'; x.textAlign='right'; x.fillText('Wind in '+cfg.unit,W-8*dpr,H-26*dpr); x.textAlign='left';
+  }
 }
 // ---------- Karte: Dashboard rechts ----------
 const HEADS=['N','NO','O','SO','S','SW','W','NW'];
@@ -1308,12 +1390,14 @@ function showDash(hasO,hasB,dist,brg){
 }
 // ---------- Fenster auf der Karte: einklappen, verkleinern ----------
 function applyPanels(){
-  $('prof').hidden=cfg.prof!=='open'; $('pEdge').hidden=cfg.prof==='open';
+  $('prof').hidden=cfg.prof==='closed'; $('pEdge').hidden=cfg.prof!=='closed'; $('prof').classList.toggle('big',cfg.prof==='big'); $('pMore').hidden=cfg.prof!=='open'; $('pLess').hidden=cfg.prof!=='big';
   $('dash').hidden=cfg.dash==='closed'; $('dEdge').hidden=cfg.dash!=='closed'; $('dash').classList.toggle('small',cfg.dash==='small');
   $('pTemp').textContent=cfg.tau?'Temp+Tau':'Temp'; $('pUnit').textContent=cfg.unit;
   if(map) map.invalidateSize(); if(lastD) showMap(lastD); setTimeout(()=>drawMapProf(true),30);
 }
-$('pGrip').onclick=()=>{ cfg.prof='closed'; cfgSave(); applyPanels(); };
+$('pGrip').onclick=()=>{ cfg.prof=cfg.prof==='big'?'open':'closed'; cfgSave(); applyPanels(); };   // gross -> normal -> eingeklappt
+$('pMore').onclick=()=>{ cfg.prof='big'; cfgSave(); applyPanels(); };   // nochmals herausziehen: grosse Ansicht
+$('pLess').onclick=()=>{ cfg.prof='open'; cfgSave(); applyPanels(); };
 $('pEdge').onclick=()=>{ cfg.prof='open'; cfgSave(); applyPanels(); };
 $('dGrip').onclick=()=>{ cfg.dash=cfg.dash==='full'?'small':'closed'; cfgSave(); applyPanels(); };   // voll -> klein -> eingeklappt
 $('dEdge').onclick=()=>{ cfg.dash='full'; cfgSave(); applyPanels(); };
