@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-28 21:40
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-28 23:40
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v27 2026-12-28 23:40 Fahrt: Karte war nach dem Loslassen verdeckt (deckender Canvas-Hintergrund ueber den Kacheln) behoben; Karte randlos mit Knoepfen Gelaende, ICAO und Zentrieren, aktualisiert sich selbst; Fahrtenliste (Handy-Aufnahme und Tracker-Fahrten in einer Liste, CSV/GPX/Loeschen je Zeile) unter dem Hoehenverlauf; 'Von Tracker laden'. Profil: randlos und hoeher, groessere Zahlen, kraeftige Windfaehnchen mit Saum, Hoehenwahl direkt unter dem Profil; Erklaertexte in den Einstellungen
  v26 2026-12-28 21:40 Vertikalprofil: Temperaturkurve wieder einheitlich rot (auch die angepasste Vorschau), Schichten nur noch als Farbbaender und Randstreifen
  v25 2026-12-28 21:10 Vertikalprofil: Schichten markiert wie in der Gasballon-Sim (Inversion blau, stabil gruen, bedingt labil gelb, labil rot) als Farbbaender hinter dem Skew-T mit Randstreifen, Temperaturkurve nach Schicht eingefaerbt, Legende und Schichtliste (Uebersicht), Legende oben im grossen Profil; Schwelle fuer labil waehlbar (0,65 oder 0,90 K/100 m) in den Einstellungen
  v24 2026-12-28 20:30 Vertikalprofil im Stil des DWD (Skew-T): schraege Isothermen, Trockenadiabaten, Druck in hPa links, Hoehe in m und Flugflaechen (FL) im Diagramm, Windfaehnchen mit Zahl in der gewaehlten Einheit; Karte: Tippen auf das Profil = gross/klein, Knopfleiste (Hoehe Start/NN, Wind kt/km/h/m/s, Temp+Tau); Vorschauhoehe 500/1000/2000/4000 m; Einstellungen: Darstellung Dunkel/Hell fuer die ganze App (kraeftige Farben, Kontrast); Wort Daten statt Modell
@@ -116,7 +117,7 @@ body.mapmode .tabs{margin:0 0 6px}
 .mkw .mkl{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font:700 12px system-ui;color:#eef3fa;text-shadow:0 0 3px #000,0 0 3px #000,0 0 5px #000}
 .mkw .mkl.up{top:-14px}.mkw .mkl.dn{top:40px}
 /* ===== v12 Auswertung ===== */
-#emap{height:300px;border-radius:12px;border:1px solid var(--line);background:#16202e}
+#emap{height:440px;border-radius:0;border-left:0;border-right:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#16202e}
 .band{height:8px;border-radius:4px;margin:8px 0 2px;background:linear-gradient(90deg,#4cc9ff,#5fe3a1 35%,#ffe14d 65%,#ff6e5f)}
 .bandl{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
 #cvE{touch-action:none}
@@ -176,6 +177,24 @@ body.mapmode .hd,body.mapmode #msg{display:none}
 .pvb{flex:1;padding:8px 0;font-size:13px}button.pvon{background:#26364f;outline:2px solid #ff9f1c}
 #pEdge{left:0;border-radius:0 8px 8px 0;border-left:0}#dEdge{right:0;border-radius:8px 0 0 8px;border-right:0}
 
+/* ===== v27: Karte (Fahrt), Profil randlos, Fahrtenliste ===== */
+.leaflet-container canvas{background:transparent}   /* sonst deckt der globale canvas-Hintergrund die Kacheln zu */
+.bleed{margin-left:-12px;margin-right:-12px}
+.hd{padding:0 12px;margin:8px 0 4px}
+#cvP{border-radius:0;background:transparent}
+.eb{position:absolute;z-index:1000;top:10px;padding:8px 12px;font-size:13px;font-weight:600;border-radius:10px;background:rgba(10,16,25,.92);color:#eef3fa;border:1px solid #33445e}
+.eb.on{outline:2px solid #ff9f1c}
+#eCtr{right:10px;width:44px;height:44px;padding:0;font-size:24px;border-radius:12px}
+.fl{padding:0;overflow:hidden}
+.fr{display:flex;align-items:center;gap:6px;padding:5px 6px 5px 12px;border-top:1px solid var(--line);position:relative;cursor:pointer}
+.fr:first-child{border-top:0}
+.fr.a{background:#1b2a44}.fr.a:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:#f59e0b}
+.fr .ft{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fr .ft small{font-weight:400}
+.tag{font-size:10px;font-weight:700;border-radius:6px;padding:2px 6px;margin-right:6px;color:#fff}.tag.ph{background:#1d4ed8}.tag.tr{background:#0f766e}
+.fr button.ic{width:36px;height:32px;padding:0;border-radius:9px;background:var(--line);color:var(--mu);font-size:11px;font-weight:700;border:1px solid #33445e}.fr button.ic.x{color:#f87171}.fr button.ic:disabled{opacity:.35}
+body.light .eb{background:rgba(255,255,255,.95);color:#101c2a;border-color:#9aa8bb}
+body.light .fr.a{background:#dbe7fb}body.light .fr button.ic{background:#dde4ee;color:#101c2a;border-color:#b6c2d4}body.light .fr button.ic.x{color:#b91c1c}
+#trkLive:empty{display:none}
 /* ===== v25: Schichten (Inversion, stabil, bedingt labil, labil) ===== */
 .lgd{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 4px;font-size:12px;font-weight:600}.lgd i{display:inline-block;width:12px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .lyr{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px}.lyr i{width:7px;height:20px;border-radius:2px;flex:none}.lyr b{margin-left:auto;white-space:nowrap}
@@ -306,14 +325,12 @@ body.light #trfDlg .box,body.light .dlg .box{border-color:#c2410c}
 
 <!-- ============ FAHRT (Auswertung) ============ -->
 <div class="page" id="p-eval">
- <div class="card"><b>Aufzeichnungen im Gerät</b> <small id="trkLive">-</small>
-  <small style="display:block;margin:4px 0">Das Gerät zeichnet ab dem ersten GPS-Fix selbst auf (jede Sekunde), auch ohne Handy. Jedes Einschalten beginnt einen neuen Track; der Speicher wird alle 5 min gesichert.</small>
-  <div class="row"><button id="bTrkList" style="flex:1">Liste holen</button><button id="bSrcRec" class="g" style="flex:1" hidden>Handy-Aufnahme zeigen</button></div>
-  <div id="trkList"></div><small id="trkInfo"></small>
- </div>
- <div class="card"><b>Auswertung</b> <small id="eSrc">-</small>
-  <div id="emap"></div>
-  <div class="band" id="eBand"></div><div class="bandl"><span id="eLo">0 m</span><span>Höhe über Start</span><span id="eHi">-</span></div>
+ <div class="card" style="padding:8px 10px"><div class="row" style="margin:0;align-items:center"><button id="bTrkList" style="flex:none">Von Tracker laden</button><small id="trkInfo" style="flex:1"></small></div><small id="trkLive" style="display:block;margin-top:4px"></small></div>
+ <div class="bleed">
+  <div class="hd"><b>Auswertung</b> <small id="eSrc">-</small></div>
+  <div style="position:relative"><div id="emap"></div>
+   <button class="eb" id="eTerr" style="left:56px">Gelände</button><button class="eb" id="eIcao" style="left:140px">ICAO</button><button class="eb" id="eCtr" title="Zentrieren">◎</button></div>
+  <div class="band" id="eBand" style="margin:8px 12px 2px"></div><div class="bandl" style="margin:0 12px"><span id="eLo">0 m</span><span>Höhe über Start</span><span id="eHi">-</span></div>
  </div>
  <div class="row">
   <div class="t"><small>Dauer</small><b id="eDur">-</b></div>
@@ -326,17 +343,17 @@ body.light #trfDlg .box,body.light .dlg .box{border-color:#c2410c}
  <div class="card"><b>Höhe über Zeit</b> <small id="eCur">Tippen oder wischen: der Punkt erscheint auf der Karte</small>
   <canvas id="cvE" width="900" height="460"></canvas>
  </div>
- <small>Die Auswertung nutzt die Aufnahme (Start/Stopp) des Orbits. Ohne Aufnahme zeigt sie die Spur seit dem Start der Seite.</small>
+ <div class="card fl" id="trkList"></div>
 </div>
 
 <!-- ============ PROFIL ============ -->
 <div class="page" id="p-prof">
- <div class="card"><b>Vertikalprofil Orbit</b> <small>Höhe über Start</small>
-  <canvas id="cvP" width="900" height="1000"></canvas>
-  <small>Skew-T wie beim DWD: schräge Linien = gleiche Temperatur, braune Kurven = Trockenadiabaten, rote Linien = Flugflächen (FL). Gemessen ist durchgezogen, <span style="color:var(--bad)">rot gestrichelt</span> die an die Messung angepasste Vorschau, grau die Daten unverändert. Rechts der Wind (Fähnchen in kt, Zahl in der gewählten Einheit).</small><br><small id="wxRef"></small></div>
+ <div class="hd"><b>Vertikalprofil Orbit</b> <small>Höhe über Start</small></div>
+ <div class="bleed"><canvas id="cvP" width="680" height="1100"></canvas></div>
+ <div class="row" id="pvRow" style="margin-top:6px"><small style="align-self:center;margin-right:4px">Vorschau bis</small><button class="g pvb" data-h="500">500 m</button><button class="g pvb" data-h="1000">1000 m</button><button class="g pvb" data-h="2000">2000 m</button><button class="g pvb" data-h="4000">4000 m</button></div>
+ <small id="wxRef"></small>
  <div class="card" id="lyrCard"><b>Schichten</b> <small id="lyrRef"></small><div class="lgd" id="lyrLeg"></div><div id="lyrList"><small>Noch keine Schichten.</small></div>
-  <small>Einstufung nach der Temperaturabnahme je 100 m wie in der Gasballon-Sim: Inversion unter 0, stabil bis 0,5, bedingt labil bis zur Schwelle (Einstellungen), darüber labil. Gemessen bis zur höchsten Messhöhe, darüber aus den angepassten Daten; die Daten haben nur wenige Druckflächen, unten ist die Einstufung daher grob.</small></div>
- <div class="row" id="pvRow"><small style="align-self:center;margin-right:4px">Vorschau bis</small><button class="g pvb" data-h="500">500 m</button><button class="g pvb" data-h="1000">1000 m</button><button class="g pvb" data-h="2000">2000 m</button><button class="g pvb" data-h="4000">4000 m</button></div>
+</div>
  <div class="row">
   <div class="t"><small id="pvGL">Gradient Vorschau</small><b id="oGv">-</b></div>
   <div class="t"><small id="pvDL">Abweichung Modell</small><b id="oDv">-</b></div>
@@ -356,7 +373,6 @@ body.light #trfDlg .box,body.light .dlg .box{border-color:#c2410c}
   <div class="t"><small>Kondensationsniveau (geschätzt)</small><b id="oCl">-</b></div>
  </div>
  <div class="row"><button style="flex:1" id="bStart">Start setzen (Profil leeren)</button></div>
- <div class="row"><button class="g" style="flex:1" id="bCsv">CSV speichern</button><button class="g" style="flex:1" id="bGpx">GPX speichern</button></div>
  <small>Höhe: Druckunterschied Orbit gegen Base (Sensorabweichung wird beim Start herausgerechnet), GPS-Höhe als Gegenprobe. „Start setzen“ legt Bezugshöhe und Startplatz fest und leert das Profil. Kondensationsniveau ≈ 125 m je K Abstand zwischen Temperatur und Taupunkt, über Orbit-Höhe. Die Aufnahme liegt im Speicher dieser Seite (zusätzlich alle 10 s im Browser gesichert). Starte und stoppe sie mit dem Knopf, speichere danach die CSV. Seite während der Aufnahme nicht schließen.</small>
 </div>
 
@@ -392,6 +408,10 @@ body.light #trfDlg .box,body.light .dlg .box{border-color:#c2410c}
   <div id="trfEv" style="font-size:12px;margin:4px 0">-</div>
   <div class="row"><button class="g" id="trfCsv" style="flex:1">Als CSV speichern</button><button class="g" id="trfClr" style="flex:1">Liste löschen</button></div>
   <small style="display:block;margin-top:4px">OGN: Die Daten kommen von der Webseite live.glidernet.org (kein offizieller Abruf für Apps, das Format kann sich ändern). ADS-B: adsb.lol, ersatzweise adsb.fi.</small></div>
+ <div class="card"><b>Erklärungen</b>
+  <small style="display:block;margin:6px 0"><b>Vertikalprofil (Skew-T wie beim DWD):</b> schräge Linien = gleiche Temperatur, braune Kurven = Trockenadiabaten, rote Linien = Flugflächen (FL). Gemessen ist durchgezogen, rot gestrichelt die an die Messung angepasste Vorschau, grau die Daten unverändert. Rechts der Wind (Fähnchen in kt, Zahl in der gewählten Einheit).</small>
+  <small style="display:block;margin:6px 0"><b>Schichten:</b> Einstufung nach der Temperaturabnahme je 100 m wie in der Gasballon-Sim: Inversion unter 0, stabil bis 0,5, bedingt labil bis zur Schwelle (siehe Darstellung), darüber labil. Gemessen bis zur höchsten Messhöhe, darüber aus den angepassten Daten; die Daten haben nur wenige Druckflächen, unten ist die Einstufung daher grob.</small>
+  <small style="display:block;margin:6px 0"><b>Fahrten:</b> Der Tracker zeichnet ab dem ersten GPS-Fix selbst auf (jede Sekunde), auch ohne Handy. Jedes Einschalten beginnt einen neuen Track; der Speicher wird alle 5 min gesichert. „Von Tracker laden“ holt die Liste, Antippen einer Zeile zeigt die Fahrt in der Auswertung. Die Handy-Aufnahme (Start/Stopp auf der Übersicht) bleibt immer in der Liste.</small></div>
  <div class="card"><b>Darstellung</b> <small style="display:block;margin:4px 0">Hell: heller Hintergrund, dunkle Schrift und kräftigere Farben für starkes Sonnenlicht. Die Karte wird dabei automatisch hell (der Schalter „Karte hell statt dunkel“ unten bleibt einzeln einstellbar).</small>
   <div class="seg"><button id="thDark">Dunkel</button><button id="thLight">Hell</button></div>
   <div class="swl"><span>Schicht „labil“ ab einer Temperaturabnahme von</span><select id="selThr"><option value="0.65">0,65 K/100 m</option><option value="0.9">0,90 K/100 m</option></select></div></div>
@@ -471,7 +491,7 @@ const PAL={
 function pal(){ return cfg.theme==='light'?PAL.light:PAL.dark; }
 document.body.classList.toggle('light',cfg.theme==='light');
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v26', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v27', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -552,7 +572,7 @@ function onLine(line){
   const p=line.trim().split(',');
   if(p[0]==='F'&&p.length>=8){onForeign(p);return}
   if(p[0]==='TL'&&p.length>=4){devTracks.push({no:+p[1],bytes:+p[2],live:p[3]==='1'});return}
-  if(p[0]==='TE'){renderTracks();return}
+  if(p[0]==='TE'){renderTracks();$('trkInfo').textContent=devTracks.length?devTracks.length+' Fahrt(en) im Tracker.':'Keine Fahrten im Tracker (er zeichnet erst ab dem ersten GPS-Fix auf).';return}
   if(p[0]==='G'&&p.length>=4){dlLines.push(p.slice(2).join(','));if(dlLines.length%50===0)$('trkInfo').textContent='Lade Fahrt '+dlNo+': '+dlLines.length+' Zeilen …';return}
   if(p[0]==='GE'){ if(+p[2]<0){$('trkInfo').textContent='Fahrt '+p[1]+' nicht gefunden.';return} trkRaw[+p[1]]=dlLines.join('\n')+'\n'; trkDone(+p[1],dlThen); return}
   if(p[0]==='TX'){ if(p[2]==='1'){ delete trkRaw[+p[1]]; devTracks=devTracks.filter(t=>t.no!==+p[1]); renderTracks(); $('trkInfo').textContent='Fahrt '+p[1]+' gelöscht.'; } else $('trkInfo').textContent='Fahrt '+p[1]+' konnte nicht gelöscht werden (läuft noch?).'; return}
@@ -808,8 +828,29 @@ $('lpTheme').onclick=()=>{ darkMap=!darkMap; try{localStorage.setItem('botwins_m
 // ---------- Fahrt (Auswertung): Route nach Hoehe eingefaerbt ----------
 const BAND=[[0,[76,201,255]],[.35,[95,227,161]],[.65,[255,225,77]],[1,[255,110,95]]];   // tief blau ... gruen ... gelb ... rot
 function hCol(u){ u=Math.max(0,Math.min(1,u)); for(let i=0;i<BAND.length-1;i++){ const [a,ca]=BAND[i],[b,cb]=BAND[i+1]; if(u<=b){ const k=(u-a)/(b-a); return 'rgb('+ca.map((c,j)=>Math.round(c+(cb[j]-c)*k)).join(',')+')'; } } return 'rgb(255,110,95)'; }
-let emap=null, eTiles=null, eLayer=null, eCurMk=null, eP=[], eIdx=-1, eMin=0, eMax=1, eRend=null;
-function setEvalTiles(){ if(!emap) return; if(eTiles) emap.removeLayer(eTiles); eTiles=cachedTiles({maxZoom:17,className:darkMap?'tiles-dark':'',attribution:'© OpenStreetMap'}).addTo(emap); eTiles.bringToBack(); }
+let eLastN=-1, emap=null, eTiles=null, eLayer=null, eCurMk=null, eP=[], eIdx=-1, eMin=0, eMax=1, eRend=null;
+let eOfm=null;
+function setEvalTiles(){
+  if(!emap) return; if(eTiles) emap.removeLayer(eTiles);
+  // Gelaende: OpenTopoMap (nur mit Netz), sonst OpenStreetMap mit Zwischenspeicher
+  eTiles=cfg.eTerr?L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:17,maxNativeZoom:17,attribution:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'}).addTo(emap)
+                 :cachedTiles({maxZoom:17,className:darkMap?'tiles-dark':'',attribution:'© OpenStreetMap'}).addTo(emap);
+  eTiles.bringToBack();
+  // ICAO-Luftfahrtkarte als Ebene darueber (wie auf der Karte-Seite)
+  if(cfg.eIcao){ if(!eOfm) eOfm=L.tileLayer(OFM.url,{minZoom:OFM.minZoom,maxZoom:19,maxNativeZoom:OFM.maxNativeZoom,className:'tiles-ofm',attribution:OFM.attr,opacity:.95,zIndex:5}); eOfm.addTo(emap); } else if(eOfm) eOfm.remove();
+  $('eTerr').classList.toggle('on',!!cfg.eTerr); $('eIcao').classList.toggle('on',!!cfg.eIcao);
+}
+// Zentrieren: ganze Spur, sonst auf die letzte bekannte Position (Spur, Handy-GPS)
+function centerEval(){
+  if(!emap) return; emap.invalidateSize();
+  if(eP.length>1){ emap.fitBounds(eP.map(q=>[q.lat,q.lon]),{padding:[30,30],maxZoom:16}); return; }
+  const last=a=>a.length?a[a.length-1]:null, q=last(eP)||last(trO)||last(recTrO);
+  if(q&&!isNaN(q.lat)){ emap.setView([q.lat,q.lon],15); return; }
+  phoneLoc().then(p=>{ if(p) emap.setView([p.lat,p.lon],15); });
+}
+$('eTerr').onclick=()=>{ cfg.eTerr=!cfg.eTerr; cfgSave(); setEvalTiles(); };
+$('eIcao').onclick=()=>{ cfg.eIcao=!cfg.eIcao; cfgSave(); setEvalTiles(); };
+$('eCtr').onclick=centerEval;
 function initEval(){
   if(emap||typeof L==='undefined') return;
   eRend=L.canvas({padding:0.3});
@@ -818,12 +859,13 @@ function initEval(){
   emap.on('click',e=>{ if(!eP.length) return; let bi=0,bd=1e18; eP.forEach((q,i)=>{ const dx=q.lat-e.latlng.lat,dy=(q.lon-e.latlng.lng)*0.62; const dd=dx*dx+dy*dy; if(dd<bd){bd=dd;bi=i} }); setCursor(bi); });   // Antippen der Karte setzt den Cursor
 }
 function fmtDur(ms){ const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60); return h?h+':'+String(m).padStart(2,'0')+' h':m+' min '+String(s%60).padStart(2,'0')+' s'; }
-function drawEval(){
-  initEval();
+function drawEval(keep){
+  const first=!emap; initEval();
+  if(emap) setTimeout(()=>emap.invalidateSize(),60);
   const useDev=evalSrc==='dev'&&devTrk, src=useDev?devTrk.pts:(recTrO.length>1?recTrO:trO); eP=src.filter(q=>!isNaN(q.lat)&&!isNaN(q.lon));
-  $('eSrc').textContent=useDev?'· Gerät, Fahrt '+devTrk.no:(recTrO.length>1?'· Aufnahme am Handy':'· Spur seit Seitenstart');
+  $('eSrc').textContent=useDev?'· Tracker, Fahrt '+devTrk.no:(recTrO.length>1?'· Aufnahme am Handy':'· Spur seit Seitenstart');
   const ok=eP.length>1, withEle=eP.filter(q=>!isNaN(q.ele)); 
-  if(!ok){ ['eDur','eDist','eMax','eSink'].forEach(i=>$(i).textContent='-'); $('eHi').textContent='-'; if(emap&&eLayer) eLayer.clearLayers(); drawEvalChart(); return; }
+  if(!ok){ ['eDur','eDist','eMax','eSink'].forEach(i=>$(i).textContent='-'); $('eHi').textContent='-'; if(emap&&eLayer) eLayer.clearLayers(); drawEvalChart(); if(emap&&!keep) centerEval(); renderTracks(); return; }
   const e0=withEle.length?withEle[0].ele:0; eMin=withEle.length?Math.min(...withEle.map(q=>q.ele))-e0:0; eMax=withEle.length?Math.max(...withEle.map(q=>q.ele))-e0:1; if(eMax-eMin<5) eMax=eMin+5;
   eP.forEach(q=>{ q.h=isNaN(q.ele)?NaN:q.ele-e0; });
   let km=0; for(let i=1;i<eP.length;i++) km+=distBrg(eP[i-1].lat,eP[i-1].lon,eP[i].lat,eP[i].lon)[0];
@@ -846,9 +888,9 @@ function drawEval(){
     const le=eP[eP.length-1]; L.marker([le.lat,le.lon],{icon:dotI('#444'),interactive:false}).bindTooltip('Landung',{permanent:true,direction:'top'}).addTo(eLayer);
     // Zwischenlandungen (Boden neu gesetzt): Handy-Aufnahme aus dem Speicher, Track aus dem Geraet aus den Marken "# Landung"
     (useDev?(devTrk.marks||[]):landings).forEach(l=>{ if(!isNaN(l.lat)) L.marker([l.lat,l.lon],{icon:dotI('#ff9f1c'),interactive:false}).bindTooltip('Zwischenlandung',{direction:'top'}).addTo(eLayer); });
-    emap.invalidateSize(); emap.fitBounds(eP.map(q=>[q.lat,q.lon]),{padding:[30,30],maxZoom:16});
+    emap.invalidateSize(); if(!keep) emap.fitBounds(eP.map(q=>[q.lat,q.lon]),{padding:[30,30],maxZoom:16});
   }
-  drawEvalChart();
+  eLastN=eP.length; drawEvalChart(); renderTracks();
 }
 function chartGeom(){ const c=$('cvE'); return {c,W:c.width,H:c.height,L0:90,B:40,T:20,R:20}; }
 function drawEvalChart(){
@@ -883,14 +925,16 @@ async function devCmd(t){ if(!rxChar){ $('trkInfo').textContent='Erst mit dem Ge
 function kb(b){ return b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB'; }
 function renderTracks(){
   const L=$('trkList'); L.innerHTML='';
-  if(!devTracks.length){ $('trkInfo').textContent='Keine Tracks im Gerät (es zeichnet erst ab dem ersten GPS-Fix auf).'; return; }
-  $('trkInfo').textContent=devTracks.length+' Track(s) im Gerät.';
-  devTracks.sort((a,b)=>b.no-a.no).forEach(t=>{
-    const d=document.createElement('div'); d.className='row'; d.style.alignItems='center';
-    d.innerHTML='<span style="flex:1">Fahrt '+t.no+' · '+kb(t.bytes)+(t.live?' · läuft':'')+'</span><button data-a="show">Anzeigen</button><button class="g" data-a="csv">CSV</button><button class="g" data-a="del"'+(t.live?' disabled':'')+'>Löschen</button>';
-    d.querySelectorAll('button').forEach(b=>b.onclick=()=>trkAction(t,b.dataset.a));
-    L.appendChild(d);
-  });
+  const mk=(cls,tag,txt,btns,onTap)=>{ const d=document.createElement('div'); d.className='fr'+(cls?' '+cls:'');
+    d.innerHTML='<div class="ft">'+tag+txt+'</div>'+btns.map(b=>'<button class="ic'+(b[2]?' '+b[2]:'')+'" data-a="'+b[0]+'"'+(b[3]?' disabled':'')+'>'+b[1]+'</button>').join('');
+    d.onclick=e=>{ const b=e.target.closest('button'); if(b){ e.stopPropagation(); if(!b.disabled) onTap(b.dataset.a); } else onTap('show'); }; L.appendChild(d); };
+  // Zeile 1: Aufnahme am Handy (bleibt immer sichtbar)
+  const hs=recTrO.length>1?recTrO:trO, dur=hs.length>1?fmtDur(hs[hs.length-1].t-hs[0].t):'';
+  mk(evalSrc==='rec'?'a':'','<span class="tag ph">HANDY</span>','Aufnahme am Handy'+(dur?' · <small>'+dur+'</small>':' · <small>noch keine Spur</small>'),[['csv','CSV'],['gpx','GPX']],a=>{
+    if(a==='csv') recCsv(); else if(a==='gpx') recGpx(); else { evalSrc='rec'; drawEval(); } });
+  // Folgezeilen: Fahrten im Tracker
+  devTracks.slice().sort((a,b)=>b.no-a.no).forEach(t=>{
+    mk(evalSrc==='dev'&&devTrk&&devTrk.no===t.no?'a':'','<span class="tag tr">TRACKER</span>','Fahrt '+t.no+' · <small>'+kb(t.bytes)+(t.live?' · läuft':'')+'</small>',[['csv','CSV'],['del','🗑','x',t.live]],a=>trkAction(t,a)); });
 }
 function trkAction(t,a){
   if(a==='del'){ if(confirm('Fahrt '+t.no+' im Gerät löschen? Das lässt sich nicht rückgängig machen.')) devCmd('TD'+t.no); return; }
@@ -905,12 +949,13 @@ function trkDone(no,a){
   lines.forEach(l=>{ if(l.startsWith('# Landung')){ marks.push(t0+(+l.split(',')[1])*1000); return; } if(!l||l[0]==='#'||l[0]==='s') return; const c=l.split(','); const la=nn(c[1]),lo=nn(c[2]); if(isNaN(la)||isNaN(lo)) return;
     pts.push({t:t0+(+c[0])*1000,lat:la,lon:lo,ele:nn(c[3]),kmh:nn(c[4]),T:nn(c[5]),H:nn(c[6]),P:nn(c[7]),bat:nn(c[8])}); });
   const mk=marks.map(tm=>{ let b=null; for(const q of pts){ if(q.t>=tm){ b=q; break; } } b=b||pts[pts.length-1]||{lat:NaN,lon:NaN}; return {t:tm,lat:b.lat,lon:b.lon}; });   // Marke an die naechste Position setzen
-  devTrk={no,pts,marks:mk,start:m?m[0].replace('Start ','')+' UTC':''}; evalSrc='dev'; $('bSrcRec').hidden=false;
+  devTrk={no,pts,marks:mk,start:m?m[0].replace('Start ','')+' UTC':''}; evalSrc='dev';
   $('trkInfo').textContent='Fahrt '+no+': '+pts.length+' Punkte'+(devTrk.start?', Start '+devTrk.start:'')+'.';
   drawEval();
 }
-$('bTrkList').onclick=()=>{ devTracks=[]; $('trkInfo').textContent='Hole Liste …'; devCmd('TL'); };
-$('bSrcRec').onclick=()=>{ evalSrc='rec'; $('bSrcRec').hidden=true; drawEval(); };
+$('bTrkList').onclick=()=>{ devTracks=[]; renderTracks(); $('trkInfo').textContent='Hole Liste …'; devCmd('TL'); };
+// Fahrt-Seite aktualisiert sich selbst, solange sie offen ist und die Handy-Spur waechst (Kartenausschnitt bleibt unveraendert)
+setInterval(()=>{ if(!$('p-eval').classList.contains('a')||evalSrc!=='rec') return; const n=(recTrO.length>1?recTrO:trO).length; if(n!==eLastN) drawEval(true); },5000);
 
 // ---------- Profil ----------
 function regress(a){ // Steigung T über Höhe, K pro 100 m
@@ -1022,24 +1067,27 @@ document.querySelectorAll('#pvRow .pvb').forEach(b=>b.onclick=()=>{ cfg.pvH=+b.d
 function pStd(z){ return 1013.25*Math.pow(1-2.25577e-5*z,5.25588); }
 function pAtH(h){ const z0=wxZ0(), p0=(start.po0!==null&&start.po0>300&&start.po0<1100)?start.po0:pStd(z0); return p0*pStd(z0+h)/pStd(z0); }
 // Windfaehnchen: Schaft zeigt dorthin, woher der Wind kommt; halber Strich 5 kt, ganzer 10 kt, Dreieck 50 kt
-function barb(x,cx,cy,fromDeg,kt,col,L,u){
+function barb(x,cx,cy,fromDeg,kt,col,L,u,halo){
   const a=fromDeg*Math.PI/180, ux=Math.sin(a), uy=-Math.cos(a), px=-uy, py=ux, ex=cx+ux*L, ey=cy+uy*L;
-  x.strokeStyle=col; x.fillStyle=col; x.lineWidth=Math.max(1.2,0.7*u); x.lineCap='round'; x.lineJoin='round';
-  x.beginPath(); x.arc(cx,cy,1.8*u,0,7); x.fill();
-  let k=Math.round(kt/5)*5; if(k<5) return;                                  // Windstille: nur der Punkt
-  x.beginPath(); x.moveTo(cx,cy); x.lineTo(ex,ey); x.stroke();
-  const at=t=>[ex-ux*t*L,ey-uy*t*L], F=10*u; let pos=0;
-  while(k>=50){ const a1=at(pos),a2=at(pos+0.16); x.beginPath(); x.moveTo(a1[0],a1[1]); x.lineTo(a1[0]+px*F+ux*0.4*F,a1[1]+py*F+uy*0.4*F); x.lineTo(a2[0],a2[1]); x.closePath(); x.fill(); pos+=0.2; k-=50; }
-  while(k>=10){ const a1=at(pos); x.beginPath(); x.moveTo(a1[0],a1[1]); x.lineTo(a1[0]+px*F+ux*0.5*F,a1[1]+py*F+uy*0.5*F); x.stroke(); pos+=0.14; k-=10; }
-  if(k>=5){ if(pos===0) pos=0.14; const a1=at(pos); x.beginPath(); x.moveTo(a1[0],a1[1]); x.lineTo(a1[0]+px*F*0.5+ux*0.25*F,a1[1]+py*F*0.5+uy*0.25*F); x.stroke(); }
+  const F=12*u; x.lineCap='round'; x.lineJoin='round';
+  // zwei Durchgaenge: erst breiter Saum in der Hintergrundfarbe (hebt die Faehnchen von den Farbbaendern ab), dann das Faehnchen selbst
+  [[halo,3.6*u],[col,1.7*u]].forEach(([c,lw])=>{ if(!c) return;
+    x.strokeStyle=c; x.fillStyle=c; x.lineWidth=Math.max(1.5,lw);
+    x.beginPath(); x.arc(cx,cy,(c===halo?3.6:2.6)*u,0,7); x.fill();
+    let k=Math.round(kt/5)*5; if(k<5) return;                                  // Windstille: nur der Punkt
+    x.beginPath(); x.moveTo(cx,cy); x.lineTo(ex,ey); x.stroke();
+    const at=t=>[ex-ux*t*L,ey-uy*t*L]; let pos=0;
+    while(k>=50){ const a1=at(pos),a2=at(pos+0.16); x.beginPath(); x.moveTo(a1[0],a1[1]); x.lineTo(a1[0]+px*F+ux*0.4*F,a1[1]+py*F+uy*0.4*F); x.lineTo(a2[0],a2[1]); x.closePath(); x.fill(); x.stroke(); pos+=0.2; k-=50; }
+    while(k>=10){ const a1=at(pos); x.beginPath(); x.moveTo(a1[0],a1[1]); x.lineTo(a1[0]+px*F+ux*0.5*F,a1[1]+py*F+uy*0.5*F); x.stroke(); pos+=0.14; k-=10; }
+    if(k>=5){ if(pos===0) pos=0.14; const a1=at(pos); x.beginPath(); x.moveTo(a1[0],a1[1]); x.lineTo(a1[0]+px*F*0.5+ux*0.25*F,a1[1]+py*F*0.5+uy*0.25*F); x.stroke(); } });
 }
 function drawSkew(c){
-  const P=pal(), x=c.getContext('2d'), W=c.width, H=c.height, u=W/380, nn=cfg.ref==='nn', z0=wxZ0(), bigv=c.id==='cvM';    // alle Masse in Einheiten von 380 Bildpunkten Breite
+  const P=pal(), x=c.getContext('2d'), W=c.width, H=c.height, u=W/380, nn=cfg.ref==='nn', z0=wxZ0(), bigv=c.id==='cvM', fz=bigv?1:1.4;    // alle Masse in Einheiten von 380 Bildpunkten Breite
   x.clearRect(0,0,W,H);
   const top=pvTop(), adj=wxAdj(), hs=pts.map(q=>q.h).filter(v=>!isNaN(v));
   const htop=Math.max(top,1.15*Math.max(0,...hs)), hmin=Math.min(0,...hs), hbot=hmin-0.03*htop;
   const pb=pAtH(hbot), ptp=pAtH(htop);
-  const Lm=58*u, Rm=62*u, Tm=(bigv?24:8)*u, Bm=66*u, w=W-Lm-Rm, hh=H-Tm-Bm, sk=0.30, px=v=>Math.max(1,v*u*0.55);
+  const Lm=58*u, Rm=62*u, Tm=(bigv?24:8)*u, Bm=(bigv?66:104)*u, w=W-Lm-Rm, hh=H-Tm-Bm, sk=0.30, px=v=>Math.max(1,v*u*0.55);
   const ly=p=>hh*Math.log(p/ptp)/Math.log(pb/ptp), lyH=h=>ly(pAtH(h));           // Abstand von oben, Druck logarithmisch
   // Temperaturbereich so waehlen, dass Messung und Daten trotz Schraege ins Bild passen
   const smp=[];
@@ -1065,11 +1113,11 @@ function drawSkew(c){
   x.strokeStyle=P.adi; x.lineWidth=px(1);
   for(let th=230;th<=480;th+=10){ x.beginPath(); for(let i=0;i<=24;i++){ const p=pb*Math.pow(ptp/pb,i/24), T=th*Math.pow(p/1000,0.2857)-273.15, X=lx(T,ly(p)), Y=Tm+ly(p); i?x.lineTo(X,Y):x.moveTo(X,Y); } x.stroke(); }
   // Flugflaechen (FL, Normdruckhoehe) mit Hoehe in m
-  const flY=[]; x.font='bold '+(8.5*u)+'px system-ui'; x.textAlign='left';
+  const flY=[]; x.font='bold '+(8.5*u*fz)+'px system-ui'; x.textAlign='left';
   [30,50,100,140,180,240].forEach(fl=>{ const p=pStd(fl*30.48); if(p<ptp||p>pb) return; const y=Tm+ly(p); flY.push(y);
     x.strokeStyle=P.fl; x.lineWidth=px(1.3); x.beginPath(); x.moveTo(Lm,y); x.lineTo(Lm+w,y); x.stroke(); x.fillStyle=P.fl; x.fillText('FL '+fl+' = '+Math.round(fl*30.48)+' m',Lm+5*u,y-3*u); });
   // Hoehe in m am linken Rand (mit Einheit): ueber Start oder ueber NN
-  const off=nn?z0:0, ms=niceStep(htop-hbot,7); x.font=(8*u)+'px system-ui'; x.fillStyle=P.lab; x.strokeStyle=P.mut; x.lineWidth=px(1);
+  const off=nn?z0:0, ms=niceStep(htop-hbot,7); x.font=(8*u*fz)+'px system-ui'; x.fillStyle=P.lab; x.strokeStyle=P.mut; x.lineWidth=px(1);
   for(let v=Math.ceil((hbot+off)/ms)*ms;v-off<=htop;v+=ms){ const h=v-off, y=Tm+lyH(h); if(flY.some(f=>Math.abs(f-y)<11*u)||(nn&&Math.abs(h)<ms*0.3)) continue;
     x.beginPath(); x.moveTo(Lm,y); x.lineTo(Lm+5*u,y); x.stroke(); x.fillText(Math.round(v)+' m',Lm+7*u,y-2*u); }
   if(nn){ const y=Tm+lyH(0); x.setLineDash([4*u,3*u]); x.strokeStyle=P.mut; x.beginPath(); x.moveTo(Lm,y); x.lineTo(Lm+w,y); x.stroke(); x.setLineDash([]); x.fillStyle=P.lab; x.fillText('Start · '+Math.round(z0)+' m',Lm+7*u,y-2*u); }
@@ -1083,30 +1131,30 @@ function drawSkew(c){
   if(cfg.tau) line('Td',P.Td); line('T',P.T);
   x.restore(); x.strokeStyle=P.frame; x.lineWidth=px(1); x.strokeRect(Lm,Tm,w,hh);
   // Druck links (hPa), Temperatur unten (°C)
-  x.textAlign='right'; x.font='bold '+(8.5*u)+'px system-ui'; x.fillStyle=P.tx;
+  x.textAlign='right'; x.font='bold '+(8.5*u*fz)+'px system-ui'; x.fillStyle=P.tx;
   for(let p=Math.ceil(ptp/pst)*pst;p<=pb;p+=pst) x.fillText(Math.round(p)+' hPa',Lm-5*u,Tm+ly(p)+3*u);
-  x.textAlign='center'; x.font=(8*u)+'px system-ui'; x.fillStyle=P.mut;
-  for(let T=Math.ceil((Tmin-40)/5)*5;T<=Tmin+span;T+=5){ const X=lx(T,hh); if(X>=Lm+4*u&&X<=Lm+w-4*u) x.fillText(T+' °C',X,Tm+hh+11*u); }
-  x.textAlign='left'; x.fillText('Temperatur in °C',Lm,Tm+hh+23*u);
+  x.textAlign='center'; x.font=(8*u*fz)+'px system-ui'; x.fillStyle=P.mut;
+  for(let T=Math.ceil((Tmin-40)/5)*5;T<=Tmin+span;T+=5){ const X=lx(T,hh); if(X>=Lm+4*u&&X<=Lm+w-4*u) x.fillText(T+' °C',X,Tm+hh+11*u*fz); }
+  x.textAlign='left'; x.fillText('Temperatur in °C',Lm,Tm+hh+23*u*fz);
   // Legende der Schichten oben (grosses Profil auf der Karte; auf der Uebersicht steht sie in der Karte darunter)
-  if(bigv){ x.font='bold '+(8.5*u)+'px system-ui'; x.textAlign='left'; let X=Lm; [['inv','Inversion'],['stab','Stabil'],['neut','Bedingt labil'],['labil','Labil']].forEach(([k,t])=>{ x.fillStyle=P[k]; x.fillRect(X,Tm-15*u,11*u,9*u); x.fillStyle=P.tx; x.fillText(t,X+15*u,Tm-7*u); X+=15*u+x.measureText(t).width+10*u; }); }
+  if(bigv){ x.font='bold '+(8.5*u*fz)+'px system-ui'; x.textAlign='left'; let X=Lm; [['inv','Inversion'],['stab','Stabil'],['neut','Bedingt labil'],['labil','Labil']].forEach(([k,t])=>{ x.fillStyle=P[k]; x.fillRect(X,Tm-15*u,11*u,9*u); x.fillStyle=P.tx; x.fillText(t,X+15*u,Tm-7*u); X+=15*u+x.measureText(t).width+10*u; }); }
   // Windfaehnchen rechts: gemessen kraeftig (verblassend), Daten blaugrau; Zahl in der gewaehlten Einheit
-  try{ const k=UNITS[cfg.unit]||3.6, cx=Lm+w+16*u; x.font=(7*u)+'px system-ui';
+  try{ const k=UNITS[cfg.unit]||3.6, cx=Lm+w+16*u; x.font=(8*u*fz)+'px system-ui';
     windArrows(niceStep(htop-hbot,9),htop).forEach(wd=>{ const y=Tm+lyH(wd.h); if(y<Tm+4*u||y>Tm+hh-4*u) return;
-      x.globalAlpha=wd.src==='m'?1-wd.fade:1; barb(x,cx,y,(wd.to+180)%360,wd.spd*1.94384,wd.src==='m'?P.wind:P.mwind,32*u,u);
-      x.fillStyle=P.mut; x.textAlign='left'; x.fillText(Math.round(wd.spd*k)+' '+cfg.unit,cx-8*u,y+11*u); x.globalAlpha=1; });
+      x.globalAlpha=wd.src==='m'?1-wd.fade:1; barb(x,cx,y,(wd.to+180)%360,wd.spd*1.94384,wd.src==='m'?P.tx:P.lab,38*u,u,P.plot);
+      x.fillStyle=P.tx; x.textAlign='left'; x.font='bold '+(8*u*fz)+'px system-ui'; x.fillText(Math.round(wd.spd*k)+' '+cfg.unit,cx-8*u,y+13*u*fz); x.globalAlpha=1; });
   }catch(e){ x.globalAlpha=1; }
-  // Legende unten in zwei Zeilen
-  x.font=(8*u)+'px system-ui'; x.textAlign='left';
-  const leg=(items,y)=>{ let X=4*u; items.forEach(([col,t])=>{ x.fillStyle=col; x.fillRect(X,y-4.5*u,14*u,2.6*u); x.fillStyle=P.tx; x.fillText(t,X+17*u,y); X+=17*u+x.measureText(t).width+10*u; }); };
-  leg([[P.T,'Temperatur']].concat(cfg.tau?[[P.Td,'Taupunkt']]:[]).concat(WX?(adj?[[P.T,'Vorschau (angepasst)'],[P.raw,'Daten']]:[[P.raw,'gestrichelt = Daten']]):[]),Tm+hh+37*u);
-  leg([[P.adi,'Trockenadiabaten'],[P.fl,'Flugflächen (FL)']],Tm+hh+50*u);
-  x.fillStyle=P.mut; x.textAlign='right'; x.fillText('Wind: Fähnchen in kt, Zahl in '+cfg.unit,W-4*u,Tm+hh+50*u); x.textAlign='left';
+  // Legende unten: Eintraege laufen in Zeilen und brechen am Rand um
+  x.font=(8*u*fz)+'px system-ui'; x.textAlign='left';
+  { const items=[[P.T,'Temperatur']].concat(cfg.tau?[[P.Td,'Taupunkt']]:[]).concat(WX?(adj?[[P.T,'Vorschau (angepasst)'],[P.raw,'Daten']]:[[P.raw,'gestrichelt = Daten']]):[]).concat([[P.adi,'Trockenadiabaten'],[P.fl,'Flugflächen (FL)'],[null,'Wind: Fähnchen kt, Zahl '+cfg.unit]]);
+    const rowH=13*u*fz; let X=4*u, y=Tm+hh+(bigv?37:50)*u;
+    items.forEach(([col,t])=>{ const wI=(col?17*u:0)+x.measureText(t).width+10*u; if(X+wI>W&&X>4*u){ X=4*u; y+=rowH; }
+      if(col){ x.fillStyle=col; x.fillRect(X,y-4.5*u*fz,14*u,2.6*u); } x.fillStyle=col?P.tx:P.mut; x.fillText(t,X+(col?17*u:0),y); X+=wI; }); }
   return LY;
 }
 function drawProfile(){
   const c=$('cvP'); showPv();
-  if(!pts.length&&!WX){ const x=c.getContext('2d'); x.clearRect(0,0,c.width,c.height); x.fillStyle=pal().mut; x.font='30px system-ui'; x.fillText('Noch keine Orbit-Daten und keine Wetterdaten',20,c.height/2); return; }
+  if(!pts.length&&!WX){ const x=c.getContext('2d'); x.clearRect(0,0,c.width,c.height); x.fillStyle=pal().mut; x.font='26px system-ui'; x.fillText('Noch keine Orbit- und Wetterdaten',20,c.height/2); return; }
   showLayers(drawSkew(c));
 }
 function niceStep(range,n){ const r=range/n,m=Math.pow(10,Math.floor(Math.log10(r))),q=r/m; return (q<1.5?1:q<3.5?2:q<7.5?5:10)*m; }
@@ -1141,7 +1189,7 @@ $('bStop').onclick=()=>{
     rows.length=0; recTrB.length=0; recTrO.length=0; restored=false; lastRowId=null; idbClear(); try{localStorage.removeItem('botwins_rows')}catch(e){}
     rec=true; $('msg').textContent='Aufnahme gestartet';
   } else {
-    rec=false; backup(true); $('msg').textContent='Aufnahme gestoppt, '+rows.length+' Werte. Jetzt „CSV speichern“ drücken.';
+    rec=false; backup(true); $('msg').textContent='Aufnahme gestoppt, '+rows.length+' Werte. Unter „Fahrt“ kannst du sie als CSV oder GPX speichern.';
   }
   updStatus();
 };
@@ -1175,9 +1223,9 @@ setInterval(updStatus,1000); updStatus();
 const HEAD='zeit,eigen_rolle,eigen_temp_C,eigen_feuchte_pct,eigen_druck_hPa,eigen_taupunkt_C,eigen_fix,eigen_sats,eigen_lat,eigen_lon,eigen_hoehe_gps_m,eigen_kmh,eigen_akku_mV,gegen_alter_s,gegen_temp_C,gegen_feuchte_pct,gegen_druck_hPa,gegen_taupunkt_C,gegen_lat,gegen_lon,gegen_hoehe_gps_m,gegen_akku_mV,orbit_hoehe_druck_m,orbit_hoehe_gps_rel_m,lora_rssi_dBm,lora_snr_dB,lora_tx,lora_rx,entfernung_m,eigen_gps_ok,gegen_gps_ok,referenz_C';
 function save(name,mime,text){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=name; a.click(); }
 const stamp=()=>new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
-$('bCsv').onclick=()=>{ if(!rows.length){$('msg').textContent='Noch keine Daten';return} save('botwins_'+stamp()+'.csv','text/csv',HEAD+'\n'+rows.join('\n')+'\n'); };
-$('bGpx').onclick=()=>{
-  if(!recTrB.length&&!recTrO.length){$('msg').textContent='Keine Positionen in der Aufnahme';return}
+window.recCsv=()=>{ if(!rows.length){$('trkInfo').textContent='Noch keine Daten in der Handy-Aufnahme.';return} save('botwins_'+stamp()+'.csv','text/csv',HEAD+'\n'+rows.join('\n')+'\n'); };
+window.recGpx=()=>{
+  if(!recTrB.length&&!recTrO.length){$('trkInfo').textContent='Keine Positionen in der Handy-Aufnahme.';return}
   const trk=(n,a)=>a.length?'<trk><name>'+n+'</name><trkseg>'+a.map(q=>'<trkpt lat="'+q.lat.toFixed(6)+'" lon="'+q.lon.toFixed(6)+'">'+(isNaN(q.ele)?'':'<ele>'+q.ele.toFixed(1)+'</ele>')+'<time>'+new Date(q.t).toISOString()+'</time></trkpt>').join('')+'</trkseg></trk>':'';
   save('botwins_'+stamp()+'.gpx','application/gpx+xml','<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Bo Twins" xmlns="http://www.topografix.com/GPX/1/1">'+trk('Base',recTrB)+trk('Orbit',recTrO)+'</gpx>\n');
 };
