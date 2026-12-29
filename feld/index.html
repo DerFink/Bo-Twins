@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-29 13:10
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-29 20:30
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v29 2026-12-29 20:30 Uebersicht: Tabelle Base | Orbit statt Kacheln und Einzelkarten; das mit dem Handy verbundene Geraet ist blau unterlegt, das Gegenstueck neutral (Werte zeigen, ob es aktiv ist); Funk-Karte darunter mit Verbindungsstrichen (gruen bei Empfang); Geschwindigkeit des Gegenstuecks aus den Funkpositionen geschaetzt
  v28 2026-12-29 13:10 Fahrten vom Tracker werden beim Laden dauerhaft auf dem Handy gespeichert (IndexedDB botwins-trk), bleiben nach dem Schliessen sichtbar und lassen sich ohne Verbindung anzeigen; Schilder TRACKER / AUF HANDY / NUR HANDY; Loeschen fragt in einem Popup: nur vom Handy oder auch vom Tracker
  v27 2026-12-28 23:40 Fahrt: Karte war nach dem Loslassen verdeckt (deckender Canvas-Hintergrund ueber den Kacheln) behoben; Karte randlos mit Knoepfen Gelaende, ICAO und Zentrieren, aktualisiert sich selbst; Fahrtenliste (Handy-Aufnahme und Tracker-Fahrten in einer Liste, CSV/GPX/Loeschen je Zeile) unter dem Hoehenverlauf; 'Von Tracker laden'. Profil: randlos und hoeher, groessere Zahlen, kraeftige Windfaehnchen mit Saum, Hoehenwahl direkt unter dem Profil; Erklaertexte in den Einstellungen
  v26 2026-12-28 21:40 Vertikalprofil: Temperaturkurve wieder einheitlich rot (auch die angepasste Vorschau), Schichten nur noch als Farbbaender und Randstreifen
@@ -198,6 +199,19 @@ body.light .fr.a{background:#dbe7fb}body.light .fr button.ic{background:#dde4ee;
 #trkLive:empty{display:none}
 #delDlg .box button.d{background:#5b1f1f;border-color:#8a2f2f}body.light #delDlg .box button.d{background:#fbdada;color:#7a1010;border-color:#b91c1c}
 .tag.sv{background:#475569}
+/* ===== v29: Uebersicht Base | Orbit ===== */
+.ovt{display:grid;grid-template-columns:84px 1fr 1fr;gap:6px;margin-top:8px}
+.ovt .h{height:40px;display:flex;flex-direction:column;justify-content:center;font-weight:700;font-size:15px;padding-left:4px}
+.ovt .h small{font-size:10px;font-weight:700;color:#7dd3fc}
+.ovt .r{height:36px;display:flex;align-items:center;padding-left:4px;font-size:14px;border-top:1px solid var(--line);line-height:1.1;min-width:0}
+.ovt .lab .r{color:var(--mu);font-size:13px}
+.ovt .c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 6px;min-width:0}
+.ovt .c .r{font-weight:600}.ovt .c .h+.r,.ovt .lab .h+.r{border-top:1px solid var(--line)}
+.ovt .c.on{background:#0f3a73;border:2px solid #3b8bff;padding:0 5px}.ovt .c.on .h small{color:#bfdbfe}
+.ovl{display:flex;justify-content:space-around;height:14px;padding:0 70px}.ovl span{width:3px;background:#3a4658;border-radius:2px}.ovl.ok span{background:var(--ok)}
+#lkCard{margin-top:0}#lkCard.lkon{border:2px solid var(--ok)}
+body.light .ovt .h small{color:#1d4ed8}body.light .ovt .c.on{background:#dbe7fb;border-color:#1d4ed8}body.light .ovt .c.on .h small{color:#1d4ed8}
+body.light .ovl span{background:#aab6c8}body.light .ovl.ok span{background:#15803d}body.light #lkCard.lkon{border-color:#15803d}
 /* ===== v25: Schichten (Inversion, stabil, bedingt labil, labil) ===== */
 .lgd{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 4px;font-size:12px;font-weight:600}.lgd i{display:inline-block;width:12px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .lyr{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px}.lyr i{width:7px;height:20px;border-radius:2px;flex:none}.lyr b{margin-left:auto;white-space:nowrap}
@@ -239,34 +253,14 @@ body.light #trfDlg .box,body.light .dlg .box{border-color:#c2410c}
 
 <!-- ============ LIVE ============ -->
 <div class="page a" id="p-live">
- <div class="row">
-  <div class="t"><small>Temperatur</small><b id="vT">-</b></div>
-  <div class="t"><small>Feuchte</small><b id="vH">-</b></div>
-  <div class="t"><small>Druck</small><b id="vP">-</b></div>
- </div>
- <div class="row">
-  <div class="t"><small>Taupunkt</small><b id="vD">-</b></div>
-  <div class="t"><small>Akku</small><b id="vB">-</b> <small id="vBs" style="display:inline;color:var(--ok)"></small></div>
-  <div class="t"><small>Geschwindigkeit</small><b id="vV">-</b></div>
- </div>
- <div class="card"><table>
-  <tr><td><b>Dieses Gerät</b></td><td id="role">-</td></tr>
-  <tr><td><b>GPS</b></td><td id="gState">-</td></tr>
-  <tr><td>Position</td><td id="gPos">-</td></tr>
-  <tr><td>Höhe (GPS)</td><td id="gAlt">-</td></tr>
- </table></div>
- <div class="card"><table>
+ <div class="ovt" id="ovt"></div>
+ <div class="ovl" id="ovl"><span></span><span></span></div>
+ <div class="card" id="lkCard"><table>
   <tr><td><b>Funk (LoRa)</b></td><td id="lState">-</td></tr>
   <tr><td>Gesendet / Empfangen</td><td id="lCnt">-</td></tr>
   <tr><td>Signalstärke (RSSI)</td><td id="lRssi">-</td></tr>
   <tr><td>Signalqualität (SNR)</td><td id="lSnr">-</td></tr>
   <tr><td>Letztes Paket</td><td id="lAge">-</td></tr>
- </table></div>
- <div class="card"><b>Gegenstück</b> <small id="peerRole"></small><table style="margin-top:6px">
-  <tr><td>Temperatur / Feuchte</td><td id="pTH">-</td></tr>
-  <tr><td>Taupunkt</td><td id="pD">-</td></tr>
-  <tr><td>Druck</td><td id="pP">-</td></tr>
-  <tr><td>Akku</td><td id="pB">-</td></tr>
  </table></div>
 </div>
 
@@ -495,7 +489,7 @@ const PAL={
 function pal(){ return cfg.theme==='light'?PAL.light:PAL.dark; }
 document.body.classList.toggle('light',cfg.theme==='light');
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v28', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v29', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -626,24 +620,44 @@ function pushTrack(tr,t,lat,lon,ele){ const l=tr[tr.length-1]; if(l&&l.lat===lat
 function recTrack(tr,key,t,lat,lon,ele){ if(pushTrack(tr,t,lat,lon,ele)) idbAdd({k:key,v:tr[tr.length-1]}); }
 
 // ---------- Live ----------
+// ---------- Uebersicht: Tabelle Base | Orbit ----------
+const OV_ROWS=[['gps','GPS'],['pos','Position'],['alt','Höhe'],['T','Temperatur'],['H','Feuchte'],['P','Druck'],['D','Taupunkt'],['B','Akku'],['V','Geschw.']];
+(function(){ const g=$('ovt'); let h='<div class="lab"><div class="h"></div>'+OV_ROWS.map(r=>'<div class="r">'+r[1]+'</div>').join('')+'</div>';
+  ['B','O'].forEach(c=>{ h+='<div class="c" id="ovc'+c+'"><div class="h">'+(c==='B'?'Base':'Orbit')+'<small id="ovs'+c+'"></small></div>'+OV_ROWS.map(r=>'<div class="r" id="ov'+c+r[0]+'">-</div>').join('')+'</div>'; });
+  g.innerHTML=h; })();
+let pvPrev=null, pvSpd=NaN, pvSeq='';
+// Geschwindigkeit des Gegenstuecks: das Paket enthaelt keine, darum aus zwei aufeinanderfolgenden Funkpositionen geschaetzt (geglaettet)
+function peerSpeed(d){
+  const pr=d.peer; if(!d.peerOk||!pr.fix||isNaN(pr.lat)||pr.lat===0){ pvPrev=null; pvSpd=NaN; return NaN; }
+  if(d.peerSeq!==pvSeq){ pvSeq=d.peerSeq; const t=Date.now();
+    if(pvPrev&&t-pvPrev.t>=2000){ const R=6371000,r=Math.PI/180,dl=(pr.lat-pvPrev.lat)*r,dn=(pr.lon-pvPrev.lon)*r*Math.cos(pr.lat*r); const v=Math.hypot(dl,dn)*R/((t-pvPrev.t)/1000)*3.6; if(v<250) pvSpd=isNaN(pvSpd)?v:0.5*pvSpd+0.5*v; }
+    if(!pvPrev||t-pvPrev.t>=2000) pvPrev={lat:pr.lat,lon:pr.lon,t}; }
+  return pvSpd;
+}
+function ovSet(c,k,v){ const e=$('ov'+c+k); if(e) e.innerHTML=v; }
+function ovClear(){ ['B','O'].forEach(c=>{ OV_ROWS.forEach(r=>ovSet(c,r[0],'-')); $('ovc'+c).classList.remove('on'); $('ovs'+c).textContent=''; }); $('ovl').classList.remove('ok'); $('lkCard').classList.remove('lkon'); }
+function ovFill(c,o,isOwn,spd){
+  const nonNum=v=>isNaN(v);
+  ovSet(c,'gps',isOwn?(o.fix?'Fix · '+o.sats+' Sat':'kein Fix ('+o.sats+' Sat)'):(!o.fix?'-':'Fix'+(!isNaN(o.sats)&&o.sats>0?' · '+o.sats+' Sat':'')));
+  ovSet(c,'pos',(o.fix&&!nonNum(o.lat)&&o.lat!==0)?o.lat.toFixed(4)+' N<br>'+o.lon.toFixed(4)+' E':'-');
+  ovSet(c,'alt',f(o.alt,0,'m')); ovSet(c,'T',f(o.T,1,'°C')); ovSet(c,'H',f(o.H,0,'%')); ovSet(c,'P',f(o.P,0,'hPa')); ovSet(c,'D',f(o.Td,1,'°C'));
+  ovSet(c,'B',isNaN(o.bat)?'-':(o.bat/1000).toFixed(2).replace('.',',')+' V'+(o.usb?' ⚡':''));
+  ovSet(c,'V',isOwn?f(o.kmh,0,'km/h'):(isNaN(spd)?'-':'≈ '+Math.round(spd)+' km/h'));
+}
 function showLive(d){
-  const o=d.own,pr=d.peer;
-  $('vT').textContent=f(o.T,1,'°C'); $('vH').textContent=f(o.H,0,'%'); $('vP').textContent=f(o.P,0,'hPa');
-  $('vD').textContent=f(o.Td,1,'°C'); $('vB').textContent=isNaN(o.bat)?'-':(o.bat/1000).toFixed(2).replace('.',',')+' V'; $('vV').textContent=f(o.kmh,0,'km/h');
-  $('vBs').textContent=o.usb?'⚡ lädt':'';
+  const o=d.own,pr=d.peer, ownC=o.role==='B'?'B':'O', prC=ownC==='B'?'O':'B';
+  ovFill(ownC,o,true); ovFill(prC,pr,false,peerSpeed(d));
+  // verbundenes Geraet (am Handy) blau unterlegt, das Gegenstueck neutral
+  $('ovc'+ownC).classList.add('on'); $('ovc'+prC).classList.remove('on');
+  $('ovs'+ownC).textContent=(o.name?o.name+' · ':'')+'● Handy verbunden'; $('ovs'+prC).textContent=d.peerOk?((pr.name?pr.name+' · ':'')+'via Funk'):'';
   if(!isNaN(o.led)) document.querySelectorAll('#ledSeg button').forEach(b=>b.classList.toggle('a',+b.dataset.l===o.led));
-  $('gState').textContent=o.fix?'Fix, '+o.sats+' Satelliten':'kein Fix ('+o.sats+' Sat.)'; $('gState').className=o.fix?'ok':'';
-  $('gPos').textContent=o.fix?o.lat.toFixed(5)+' N, '+o.lon.toFixed(5)+' E':'-'; $('gAlt').textContent=f(o.alt,0,'m');
-  $('role').textContent=(o.role==='B'?'Base':'Orbit')+(o.name?' „'+o.name+'“':'')+(o.usb?', USB':'');
   if(document.activeElement!==$('devNm')&&$('devNm').dataset.set!==o.name){ $('devNm').value=o.name; $('devNm').dataset.set=o.name; }
   $('lCnt').textContent=d.tx+' / '+d.rx; $('lRssi').textContent=f(d.rssi,0,'dBm'); $('lSnr').textContent=f(d.snr,1,'dB');
   $('lAge').textContent=isNaN(d.age)?'noch keins':'vor '+d.age+' s';
   const ok=!isNaN(d.age)&&d.age<20;
   $('lState').textContent=ok?'Empfang ok':(d.rx>0?'Funkstille':'noch nichts empfangen'); $('lState').className=ok?'ok':'';
+  $('ovl').classList.toggle('ok',ok); $('lkCard').classList.toggle('lkon',ok);
   $('lMode').textContent=(MODE[d.mode]||'?')+', Profil: '+(PROF[d.prof]||'?');
-  $('peerRole').textContent='('+(pr.role==='B'?'Base':'Orbit')+(pr.name?' „'+pr.name+'“':'')+')';
-  $('pTH').textContent=f(pr.T,1,'°C')+' / '+f(pr.H,0,'%'); $('pD').textContent=f(pr.Td,1,'°C'); $('pP').textContent=f(pr.P,1,'hPa');
-  $('pB').textContent=isNaN(pr.bat)?'-':(pr.bat/1000).toFixed(2).replace('.',',')+' V';
   $('bSend').textContent='Senden: '+(sendOn?'an':'aus');
 }
 
@@ -1234,7 +1248,7 @@ function updStatus(){
   const conn=!!(dev&&dev.gatt&&dev.gatt.connected);
   const rn=r=>r==='B'?'Base':'Orbit';
   // 1 Bluetooth
-  $('dBt').className='dot '+(conn?'ok':(wanted?'wait':'bad'));
+  $('dBt').className='dot '+(conn?'ok':(wanted?'wait':'bad')); if(!conn) ovClear();
   $('sBt').textContent=conn?'verbunden mit '+(own?rn(own.role):'Gerät'):(wanted?'Verbindung weg, verbinde neu …':'NICHT verbunden');
   // 2 Funk
   let cls='wait',txt='Handy nicht verbunden';
