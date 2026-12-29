@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bo Twins</title>
-<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-28 23:40
+<!-- Autor: Claude im Auftrag von Erich | Letzte Aenderung: 2026-12-29 13:10
  v1 2026-11-05 17:55 Erste Version: Bluetooth-Testseite (Live-Werte, Referenzvergleich, LoRa, CSV)
  v2 2026-11-05 21:40 Fremdpakete, Hoer-/Sendemodus, Knopf Senden
  v3 2026-11-26 13:30 Feldtest Tempelhofer Feld: Seiten Live, Karte (Leaflet/OpenStreetMap, ohne Netz Radarbild), Profil (Temperatur und Taupunkt ueber der Hoehe),
@@ -17,6 +17,7 @@
  v10a 2026-11-30 20:40 Nach Geraetewechsel am Handy wird der Verlauf nicht mehr doppelt angezeigt: vom Geraet nachgelieferte Nachrichten, die dieses Handy selbst gesendet hat, werden uebersprungen
  v11 2026-12-17 22:10 Geraetename: Eingabe und Speichern (NM<Name>), Anzeige in Kopfzeile, Chat und Geraeteauswahl, Name des Gegenstuecks aus der Datenzeile (Feld 41 und 42, Firmware v11)
  v13 2026-12-27 15:50 Seite "Fahrt": Aufzeichnungen im Geraet (Firmware v12, Fahrt ohne Handy): Liste holen, anzeigen (Karte und Hoehenverlauf wie bei der Handy-Aufnahme), als CSV speichern, loeschen; Anzeige, ob das Geraet gerade aufzeichnet (Datenzeile Feld 43)
+ v28 2026-12-29 13:10 Fahrten vom Tracker werden beim Laden dauerhaft auf dem Handy gespeichert (IndexedDB botwins-trk), bleiben nach dem Schliessen sichtbar und lassen sich ohne Verbindung anzeigen; Schilder TRACKER / AUF HANDY / NUR HANDY; Loeschen fragt in einem Popup: nur vom Handy oder auch vom Tracker
  v27 2026-12-28 23:40 Fahrt: Karte war nach dem Loslassen verdeckt (deckender Canvas-Hintergrund ueber den Kacheln) behoben; Karte randlos mit Knoepfen Gelaende, ICAO und Zentrieren, aktualisiert sich selbst; Fahrtenliste (Handy-Aufnahme und Tracker-Fahrten in einer Liste, CSV/GPX/Loeschen je Zeile) unter dem Hoehenverlauf; 'Von Tracker laden'. Profil: randlos und hoeher, groessere Zahlen, kraeftige Windfaehnchen mit Saum, Hoehenwahl direkt unter dem Profil; Erklaertexte in den Einstellungen
  v26 2026-12-28 21:40 Vertikalprofil: Temperaturkurve wieder einheitlich rot (auch die angepasste Vorschau), Schichten nur noch als Farbbaender und Randstreifen
  v25 2026-12-28 21:10 Vertikalprofil: Schichten markiert wie in der Gasballon-Sim (Inversion blau, stabil gruen, bedingt labil gelb, labil rot) als Farbbaender hinter dem Skew-T mit Randstreifen, Temperaturkurve nach Schicht eingefaerbt, Legende und Schichtliste (Uebersicht), Legende oben im grossen Profil; Schwelle fuer labil waehlbar (0,65 oder 0,90 K/100 m) in den Einstellungen
@@ -195,6 +196,8 @@ body.mapmode .hd,body.mapmode #msg{display:none}
 body.light .eb{background:rgba(255,255,255,.95);color:#101c2a;border-color:#9aa8bb}
 body.light .fr.a{background:#dbe7fb}body.light .fr button.ic{background:#dde4ee;color:#101c2a;border-color:#b6c2d4}body.light .fr button.ic.x{color:#b91c1c}
 #trkLive:empty{display:none}
+#delDlg .box button.d{background:#5b1f1f;border-color:#8a2f2f}body.light #delDlg .box button.d{background:#fbdada;color:#7a1010;border-color:#b91c1c}
+.tag.sv{background:#475569}
 /* ===== v25: Schichten (Inversion, stabil, bedingt labil, labil) ===== */
 .lgd{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 4px;font-size:12px;font-weight:600}.lgd i{display:inline-block;width:12px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .lyr{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px}.lyr i{width:7px;height:20px;border-radius:2px;flex:none}.lyr b{margin-left:auto;white-space:nowrap}
@@ -461,6 +464,7 @@ body.light #trfDlg .box,body.light .dlg .box{border-color:#c2410c}
 
 <small id="hint"></small>
 <!-- Frage nach erkannter Landung: Boden neu nur mit 3 s Halten -->
+<div class="dlg" id="delDlg" hidden><div class="box"><b id="delT" style="font-size:16px">Fahrt löschen?</b><p id="delP"></p><div id="delB"></div></div></div>
 <div class="dlg" id="landDlg" hidden><div class="box">
  <b style="font-size:17px">Landung erkannt – Boden neu setzen?</b>
  <p>Der Orbit steht seit 5 Minuten. Die aktuelle Höhe gilt danach als 0 m („über Start“), Verlauf und Aufzeichnung bleiben, die Fahrt bekommt eine Marke „Landung“.</p>
@@ -491,7 +495,7 @@ const PAL={
 function pal(){ return cfg.theme==='light'?PAL.light:PAL.dark; }
 document.body.classList.toggle('light',cfg.theme==='light');
 function cfgSave(){ try{ localStorage.setItem('botwins_cfg',JSON.stringify(cfg)) }catch(e){} }
-const APP_VER='Feld-App v27', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
+const APP_VER='Feld-App v28', ANDROID_V='__ANDROID_VERSION__';   // ANDROID_V wird beim Bau der Android-App eingesetzt
 
 // ---------- Rechnen ----------
 function dew(T,RH){ if(isNaN(T)||isNaN(RH)||RH<=0) return NaN; const g=Math.log(RH/100)+17.62*T/(243.12+T); return 243.12*g/(17.62-g); }
@@ -572,9 +576,9 @@ function onLine(line){
   const p=line.trim().split(',');
   if(p[0]==='F'&&p.length>=8){onForeign(p);return}
   if(p[0]==='TL'&&p.length>=4){devTracks.push({no:+p[1],bytes:+p[2],live:p[3]==='1'});return}
-  if(p[0]==='TE'){renderTracks();$('trkInfo').textContent=devTracks.length?devTracks.length+' Fahrt(en) im Tracker.':'Keine Fahrten im Tracker (er zeichnet erst ab dem ersten GPS-Fix auf).';return}
+  if(p[0]==='TE'){devListed=true;renderTracks();$('trkInfo').textContent=devTracks.length?devTracks.length+' Fahrt(en) im Tracker.':'Keine Fahrten im Tracker (er zeichnet erst ab dem ersten GPS-Fix auf).';return}
   if(p[0]==='G'&&p.length>=4){dlLines.push(p.slice(2).join(','));if(dlLines.length%50===0)$('trkInfo').textContent='Lade Fahrt '+dlNo+': '+dlLines.length+' Zeilen …';return}
-  if(p[0]==='GE'){ if(+p[2]<0){$('trkInfo').textContent='Fahrt '+p[1]+' nicht gefunden.';return} trkRaw[+p[1]]=dlLines.join('\n')+'\n'; trkDone(+p[1],dlThen); return}
+  if(p[0]==='GE'){ if(+p[2]<0){$('trkInfo').textContent='Fahrt '+p[1]+' nicht gefunden.';return} trkRaw[+p[1]]=dlLines.join('\n')+'\n'; trkCurDev=curDev(); saveTrk(+p[1],trkRaw[+p[1]],(devTracks.find(t=>t.no===+p[1])||{}).live); trkDone(+p[1],dlThen); return}
   if(p[0]==='TX'){ if(p[2]==='1'){ delete trkRaw[+p[1]]; devTracks=devTracks.filter(t=>t.no!==+p[1]); renderTracks(); $('trkInfo').textContent='Fahrt '+p[1]+' gelöscht.'; } else $('trkInfo').textContent='Fahrt '+p[1]+' konnte nicht gelöscht werden (läuft noch?).'; return}
   if(p[0]==='OR'||p[0]==='OA'||p[0]==='OE'){otaLine(p);return}
   if(p[0]==='N'&&p.length>=4){onMsgIn(p);return}
@@ -923,23 +927,56 @@ let evalSrc='rec';              // 'rec' = Aufnahme auf dem Handy, 'dev' = Track
 let devTracks=[], devTrk=null, dlLines=[], dlNo=0, dlThen='show', trkRaw={};
 async function devCmd(t){ if(!rxChar){ $('trkInfo').textContent='Erst mit dem Gerät verbinden.'; return false; } try{ await rxChar.writeValueWithoutResponse(new TextEncoder().encode(t+'\n')); return true; }catch(e){ $('trkInfo').textContent='Senden nicht möglich: '+e.message; return false; } }
 function kb(b){ return b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB'; }
+// ---------- Fahrten: Speicher auf dem Handy (bleibt nach dem Schliessen), Liste, Loeschen mit Popup ----------
+let trkDb=null, savedTr=[], devListed=false, trkCurDev='';
+const curDev=()=>(dev&&dev.name)||'Tracker';                              // Bluetooth-Name des Geraets: trennt gleiche Fahrtnummern verschiedener Tracker
+const getSaved=(d,no)=>savedTr.find(x=>x.dev===d&&x.no===no);
+(function(){ try{ const r=indexedDB.open('botwins-trk',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('trk',{keyPath:'key'});
+  r.onsuccess=()=>{ trkDb=r.result; try{ const q=trkDb.transaction('trk').objectStore('trk').getAll(); q.onsuccess=()=>{ savedTr=q.result||[]; renderTracks(); }; }catch(e){} };
+}catch(e){} })();
+function saveTrk(no,raw,live){                                             // Fahrt (Rohtext) auf dem Handy ablegen oder aktualisieren
+  const rec={key:curDev()+'#'+no,dev:curDev(),no,raw,bytes:raw.length,live:!!live,t:Date.now()};
+  savedTr=savedTr.filter(x=>x.key!==rec.key); savedTr.push(rec);
+  try{ trkDb&&trkDb.transaction('trk','readwrite').objectStore('trk').put(rec); }catch(e){}
+}
+function delSaved(key){ savedTr=savedTr.filter(x=>x.key!==key); try{ trkDb&&trkDb.transaction('trk','readwrite').objectStore('trk').delete(key); }catch(e){} }
 function renderTracks(){
   const L=$('trkList'); L.innerHTML='';
-  const mk=(cls,tag,txt,btns,onTap)=>{ const d=document.createElement('div'); d.className='fr'+(cls?' '+cls:'');
-    d.innerHTML='<div class="ft">'+tag+txt+'</div>'+btns.map(b=>'<button class="ic'+(b[2]?' '+b[2]:'')+'" data-a="'+b[0]+'"'+(b[3]?' disabled':'')+'>'+b[1]+'</button>').join('');
+  const mk=(cls,tags,txt,btns,onTap)=>{ const d=document.createElement('div'); d.className='fr'+(cls?' '+cls:'');
+    d.innerHTML='<div class="ft">'+tags+txt+'</div>'+btns.map(b=>'<button class="ic'+(b[2]?' '+b[2]:'')+'" data-a="'+b[0]+'"'+(b[3]?' disabled':'')+'>'+b[1]+'</button>').join('');
     d.onclick=e=>{ const b=e.target.closest('button'); if(b){ e.stopPropagation(); if(!b.disabled) onTap(b.dataset.a); } else onTap('show'); }; L.appendChild(d); };
   // Zeile 1: Aufnahme am Handy (bleibt immer sichtbar)
   const hs=recTrO.length>1?recTrO:trO, dur=hs.length>1?fmtDur(hs[hs.length-1].t-hs[0].t):'';
   mk(evalSrc==='rec'?'a':'','<span class="tag ph">HANDY</span>','Aufnahme am Handy'+(dur?' · <small>'+dur+'</small>':' · <small>noch keine Spur</small>'),[['csv','CSV'],['gpx','GPX']],a=>{
     if(a==='csv') recCsv(); else if(a==='gpx') recGpx(); else { evalSrc='rec'; drawEval(); } });
-  // Folgezeilen: Fahrten im Tracker
-  devTracks.slice().sort((a,b)=>b.no-a.no).forEach(t=>{
-    mk(evalSrc==='dev'&&devTrk&&devTrk.no===t.no?'a':'','<span class="tag tr">TRACKER</span>','Fahrt '+t.no+' · <small>'+kb(t.bytes)+(t.live?' · läuft':'')+'</small>',[['csv','CSV'],['del','🗑','x',t.live]],a=>trkAction(t,a)); });
+  // Folgezeilen: Fahrten im Tracker und Kopien auf dem Handy
+  const cd=curDev(), R=[], multi=new Set(savedTr.map(x=>x.dev).concat(devTracks.length?[cd]:[])).size>1;   // Geraetename nur zeigen, wenn Fahrten mehrerer Tracker da sind
+  devTracks.forEach(t=>R.push({no:t.no,dev:cd,bytes:t.bytes,live:t.live,tr:true,sv:getSaved(cd,t.no)}));
+  savedTr.forEach(sv=>{ if(!R.some(r=>r.dev===sv.dev&&r.no===sv.no)) R.push({no:sv.no,dev:sv.dev,bytes:sv.bytes,live:false,tr:false,sv}); });
+  R.sort((a,b)=>(a.dev===cd?0:1)-(b.dev===cd?0:1)||a.dev.localeCompare(b.dev)||b.no-a.no).forEach(r=>{
+    const nur=!r.tr&&devListed&&r.dev===cd;                                       // im Tracker geloescht, Kopie noch da
+    const tags=(r.tr?'<span class="tag tr">TRACKER</span>':'')+(r.sv&&!nur?'<span class="tag sv">AUF HANDY</span>':'')+(nur?'<span class="tag sv">NUR HANDY</span>':'');
+    const act=evalSrc==='dev'&&devTrk&&devTrk.no===r.no&&devTrk.dev===r.dev;
+    mk(act?'a':'',tags,'Fahrt '+r.no+' · <small>'+kb(r.bytes)+(r.live?' · läuft':'')+(multi?' · '+r.dev:'')+(nur&&r.sv?' · '+new Date(r.sv.t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'}):'')+'</small>',[['csv','CSV'],['del','🗑','x',false]],a=>trkAction(r,a)); });
 }
-function trkAction(t,a){
-  if(a==='del'){ if(confirm('Fahrt '+t.no+' im Gerät löschen? Das lässt sich nicht rückgängig machen.')) devCmd('TD'+t.no); return; }
-  if(trkRaw[t.no]&&!t.live){ trkDone(t.no,a); return; }          // schon geladen (laufende Tracks immer neu holen)
-  dlNo=t.no; dlThen=a; dlLines=[]; $('trkInfo').textContent='Lade Fahrt '+t.no+' …'; devCmd('TG'+t.no);
+// Popup beim Loeschen: nur vom Handy oder auch vom Tracker
+function askDelete(r){
+  const can=r.tr&&!r.live, B=$('delB'); B.innerHTML='';
+  $('delT').textContent='Fahrt '+r.no+' löschen?';
+  $('delP').textContent=(r.sv&&r.tr?'Sie ist auf dem Handy und im Tracker gespeichert.':r.sv?'Sie ist nur noch auf dem Handy gespeichert.':'Sie ist nur im Tracker gespeichert.')+(r.live?' Die laufende Fahrt lässt sich im Tracker nicht löschen.':'')+((can&&!rxChar)?' Der Tracker ist nicht verbunden.':'');
+  const add=(txt,cls,fn,dis)=>{ const b=document.createElement('button'); b.textContent=txt; if(cls) b.className=cls; b.disabled=!!dis; b.onclick=()=>{ $('delDlg').hidden=true; fn&&fn(); }; B.appendChild(b); };
+  if(r.sv) add('Nur vom Handy löschen','',()=>{ delSaved(r.sv.key); if(evalSrc==='dev'&&devTrk&&devTrk.no===r.no&&devTrk.dev===r.dev){ evalSrc='rec'; drawEval(); } renderTracks(); $('trkInfo').textContent='Fahrt '+r.no+' vom Handy gelöscht.'; });
+  if(can) add(r.sv?'Vom Handy und vom Tracker löschen':'Vom Tracker löschen','d',()=>{ if(r.sv) delSaved(r.sv.key); devCmd('TD'+r.no); renderTracks(); },!rxChar);
+  add('Abbrechen','');
+  $('delDlg').hidden=false;
+}
+function trkAction(r,a){
+  if(a==='del'){ askDelete(r); return; }
+  trkCurDev=r.dev;
+  if(r.sv&&(!r.live||!rxChar)){ trkRaw[r.no]=r.sv.raw; trkDone(r.no,a); return; }   // Kopie auf dem Handy: ohne Verbindung moeglich (laufende Fahrt wird bei Verbindung neu geholt)
+  if(!r.tr){ $('trkInfo').textContent='Fahrt nicht mehr verfügbar.'; return; }
+  dlNo=r.no; dlThen=a; dlLines=[]; $('trkInfo').textContent='Lade Fahrt '+r.no+' …'; devCmd('TG'+r.no);
 }
 function trkDone(no,a){
   const raw=trkRaw[no]; if(a==='csv'){ save('botwins_geraet_fahrt'+no+'.csv','text/csv',raw); $('trkInfo').textContent='Fahrt '+no+' gespeichert.'; return; }
@@ -949,11 +986,11 @@ function trkDone(no,a){
   lines.forEach(l=>{ if(l.startsWith('# Landung')){ marks.push(t0+(+l.split(',')[1])*1000); return; } if(!l||l[0]==='#'||l[0]==='s') return; const c=l.split(','); const la=nn(c[1]),lo=nn(c[2]); if(isNaN(la)||isNaN(lo)) return;
     pts.push({t:t0+(+c[0])*1000,lat:la,lon:lo,ele:nn(c[3]),kmh:nn(c[4]),T:nn(c[5]),H:nn(c[6]),P:nn(c[7]),bat:nn(c[8])}); });
   const mk=marks.map(tm=>{ let b=null; for(const q of pts){ if(q.t>=tm){ b=q; break; } } b=b||pts[pts.length-1]||{lat:NaN,lon:NaN}; return {t:tm,lat:b.lat,lon:b.lon}; });   // Marke an die naechste Position setzen
-  devTrk={no,pts,marks:mk,start:m?m[0].replace('Start ','')+' UTC':''}; evalSrc='dev';
+  devTrk={no,dev:trkCurDev||curDev(),pts,marks:mk,start:m?m[0].replace('Start ','')+' UTC':''}; evalSrc='dev';
   $('trkInfo').textContent='Fahrt '+no+': '+pts.length+' Punkte'+(devTrk.start?', Start '+devTrk.start:'')+'.';
   drawEval();
 }
-$('bTrkList').onclick=()=>{ devTracks=[]; renderTracks(); $('trkInfo').textContent='Hole Liste …'; devCmd('TL'); };
+$('bTrkList').onclick=()=>{ devTracks=[]; devListed=false; renderTracks(); $('trkInfo').textContent='Hole Liste …'; devCmd('TL'); };
 // Fahrt-Seite aktualisiert sich selbst, solange sie offen ist und die Handy-Spur waechst (Kartenausschnitt bleibt unveraendert)
 setInterval(()=>{ if(!$('p-eval').classList.contains('a')||evalSrc!=='rec') return; const n=(recTrO.length>1?recTrO:trO).length; if(n!==eLastN) drawEval(true); },5000);
 
